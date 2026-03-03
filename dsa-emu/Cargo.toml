@@ -3,8 +3,20 @@ name = "dsa-emu"
 version = "0.1.0"
 edition = "2024"
 
+[lib]
+name = "dsa"
+path = "src/lib.rs"
+
+[dev-dependencies]
+criterion = { version = "0.5.0", features = ["html_reports"] }
+
 [dependencies]
 arc-swap = "1.8.2"
+clap = { version = "4.5.60", features = ["derive"] }
 fxhash = "0.2.1"
 ron = "0.12.0"
 serde = { version = "1.0.228", features = ["derive"] }
+
+[[bench]]
+name = "bench_mainstore"
+harness = false

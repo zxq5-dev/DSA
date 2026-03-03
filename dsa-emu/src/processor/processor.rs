@@ -1,33 +1,57 @@
 use std::{sync::Arc, thread, time::Duration};
 
 use crate::{
-    memory::{FaultInfo, MemoryMap, mainstore::MainStore, mmu::MMU},
+    memory::{
+        FaultInfo, MemoryMap,
+        mainstore::{MainStore, RandomAccessMemory},
+        mmu::MMU,
+    },
     processor::{
         interrupts::Interrupt,
         state::{ProcessorSnapshot, SharedState},
     },
 };
 
-pub struct Emulator {
+pub struct Emulator<Mem: RandomAccessMemory> {
     internal_state: ProcessorSnapshot,
     shared_state: Arc<SharedState>,
 
+    // memory
     mmu: MMU,
-    mainstore: MainStore,
+    mainstore: Mem,
+
+    // optionals - not necessarily set on boot.
+    memory_map: Option<MemoryMap>,
 }
 
-impl Emulator {
-    pub fn new() -> Self {
+unsafe impl<Mem: RandomAccessMemory> Send for Emulator<Mem> {}
+impl<Mem: RandomAccessMemory> Emulator<Mem> {
+    pub fn new(mem: Mem) -> Self {
         Self {
             internal_state: ProcessorSnapshot::default(),
             shared_state: Arc::new(SharedState::new()),
             mmu: MMU::new(),
-            mainstore: MainStore::new(),
+            mainstore: mem,
+            memory_map: None,
         }
     }
 
     pub fn state_handle(&self) -> Arc<SharedState> {
         self.shared_state.clone()
+    }
+
+    pub fn mmu_mut(&mut self) -> &mut MMU {
+        &mut self.mmu
+    }
+
+    pub fn memory_mut(&mut self) -> &mut impl RandomAccessMemory {
+        &mut self.mainstore
+    }
+
+    pub fn apply_memory_map(&mut self, map: MemoryMap) -> &mut Self {
+        map.apply(self);
+        self.memory_map = Some(map);
+        self
     }
 
     pub fn run(&mut self) {
