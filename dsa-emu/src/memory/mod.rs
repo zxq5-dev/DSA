@@ -1,13 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    memory::{mainstore::RandomAccessMemory, mmu::MMU},
-    processor::processor::Emulator,
-};
+use crate::{RandomAccessMemory, memory::mmu::MMU, processor::processor::Emulator};
 
 mod cache;
-pub mod mainstore;
 pub mod mmu;
+pub mod ram;
 mod tlb;
 
 pub type VirtAddr = u32;
