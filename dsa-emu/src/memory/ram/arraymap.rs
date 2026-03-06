@@ -55,15 +55,15 @@ impl RandomAccessMemory for ArrayStore {
     }
 
     #[inline(always)]
-    fn read_page(&self, addr: PhysAddr) -> &[u8; 4096] {
+    fn read_page(&self, addr: PhysAddr) -> &Page {
         debug_assert_eq!(addr % 4096, 0);
         let (idx, _) = idx(addr);
 
         if likely(!self.pages[idx].is_null()) {
-            return unsafe { &*(self.pages[idx] as *const [u8; 4096]) };
+            return unsafe { &*(self.pages[idx] as *const Page) };
         }
 
-        return &[0; 4096];
+        return &Page([0; 4096]);
     }
 
     #[inline(always)]
@@ -92,7 +92,7 @@ impl RandomAccessMemory for ArrayStore {
     }
 
     #[inline(always)]
-    fn write_page(&mut self, addr: PhysAddr, value: &[u8; 4096]) {
+    fn write_page(&mut self, addr: PhysAddr, value: &Page) {
         debug_assert_eq!(addr % 4096, 0);
         let (idx, _) = idx(addr);
 
@@ -100,6 +100,8 @@ impl RandomAccessMemory for ArrayStore {
             self.pages[idx] = self.alloc();
         }
 
-        unsafe { (self.pages[idx] as *mut [u8; 4096]).write(*value) }
+        unsafe {
+            (self.pages[idx] as *mut Page).copy_from(value, 1);
+        }
     }
 }

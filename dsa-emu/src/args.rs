@@ -1,8 +1,9 @@
 use std::{fs, path::PathBuf};
 
 use clap::{Parser, ValueEnum};
+use serde::{Deserialize, Serialize};
 
-use crate::{MemoryMap, RandomAccessMemory};
+use crate::{MemoryMap, RandomAccessMemory, config::IoMapping, io::DeviceId};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -12,17 +13,38 @@ pub struct DsaArgs {
     #[arg(long = "mmap")]
     memory_map: Option<PathBuf>,
 
+    #[arg(long = "iomap")]
+    io_map: Option<PathBuf>,
+
     #[arg(value_enum, long = "mem", default_value = "bulk-alloc")]
     pub memory_bank: MemoryBank,
 }
 
 impl DsaArgs {
-    pub fn get_memory_map(&self) -> Option<MemoryMap> {
-        self.memory_map.as_ref().and_then(|m| {
-            fs::read_to_string(m)
-                .ok()
-                .and_then(|map| ron::from_str(&map).ok())
-        })
+    pub fn get_memory_map(&self) -> MemoryMap {
+        self.memory_map
+            .as_ref()
+            .and_then(|m| {
+                fs::read_to_string(m)
+                    .ok()
+                    .and_then(|map| ron::from_str(&map).ok())
+            })
+            .unwrap_or_else(|| {
+                ron::from_str(include_str!("./config/default/dsa.mmap.ron")).unwrap()
+            })
+    }
+
+    pub fn get_io_map(&self) -> Vec<IoMapping> {
+        self.io_map
+            .as_ref()
+            .and_then(|m| {
+                fs::read_to_string(m)
+                    .ok()
+                    .and_then(|map| ron::from_str(&map).ok())
+            })
+            .unwrap_or_else(|| {
+                ron::from_str(include_str!("./config/default/dsa.iomap.ron")).unwrap()
+            })
     }
 }
 

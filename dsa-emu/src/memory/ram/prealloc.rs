@@ -1,4 +1,7 @@
-use crate::memory::{PhysAddr, RandomAccessMemory, ram::NUM_PAGES};
+use crate::memory::{
+    PhysAddr, RandomAccessMemory,
+    ram::{NUM_PAGES, Page},
+};
 
 pub struct PreAllocStore {
     heap: Box<[u8; NUM_PAGES * 4096]>,
@@ -25,9 +28,9 @@ impl RandomAccessMemory for PreAllocStore {
     }
 
     #[inline(always)]
-    fn read_page(&self, addr: PhysAddr) -> &[u8; 4096] {
+    fn read_page(&self, addr: PhysAddr) -> &Page {
         debug_assert_eq!(addr % 4096, 0);
-        unsafe { (self.heap.as_ptr().add(addr as usize) as *const [u8; 4096]).as_ref_unchecked() }
+        unsafe { (self.heap.as_ptr().add(addr as usize) as *const Page).as_ref_unchecked() }
     }
 
     #[inline(always)]
@@ -41,7 +44,7 @@ impl RandomAccessMemory for PreAllocStore {
     }
 
     #[inline(always)]
-    fn write_page(&mut self, addr: PhysAddr, value: &[u8; 4096]) {
+    fn write_page(&mut self, addr: PhysAddr, value: &Page) {
         self.heap[addr as usize..addr as usize + 4096].copy_from_slice(value);
     }
 }

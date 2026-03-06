@@ -22,7 +22,7 @@ name = "bench_mainstore"
 harness = false
 
 [features]
-default = ["mainstore-bulkalloc", "mainstore-arraymap"]
+default = ["mainstore-bulkalloc"]
 
 # Memory Bank Features
 mainstore-bulkalloc = [] # Fastest for Writes

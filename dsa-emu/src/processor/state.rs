@@ -1,8 +1,4 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, AtomicU8},
-    mpsc,
-};
+use std::sync::{Arc, atomic::AtomicBool, mpsc};
 
 use crate::processor::processor::ProcessorSnapshot;
 use arc_swap::ArcSwap;

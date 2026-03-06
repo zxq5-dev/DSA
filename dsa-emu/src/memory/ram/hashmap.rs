@@ -23,41 +23,44 @@ impl RandomAccessMemory for HashStore {
     #[inline(always)]
     fn read_byte(&self, addr: PhysAddr) -> u8 {
         let (page, offset) = Self::segment_addr(addr);
-        self.pages.get(&page).map(|p| p[offset]).unwrap_or(0)
+        self.pages
+            .get(&page)
+            .map(|p| p.as_ref()[offset])
+            .unwrap_or(0)
     }
 
     #[inline(always)]
     fn read_word(&self, addr: PhysAddr) -> u32 {
         let (page, offset) = Self::segment_addr(addr);
         debug_assert_eq!(offset % 4, 0);
-        let page = self.pages.get(&page).unwrap_or(&[0; 4096]);
+        let page = self.pages.get(&page).unwrap_or(&Page::ZERO);
         u32::from_be_bytes(page[offset..=offset + 3].try_into().unwrap())
     }
 
     #[inline(always)]
-    fn read_page(&self, addr: PhysAddr) -> &[u8; 4096] {
+    fn read_page(&self, addr: PhysAddr) -> &Page {
         debug_assert_eq!(addr % 0x1000, 0);
-        self.pages.get(&addr).unwrap_or(&[0; 4096])
+        self.pages.get(&addr).unwrap_or(&Page::ZERO)
     }
 
     #[inline(always)]
     fn write_byte(&mut self, addr: PhysAddr, value: u8) {
         let (page, offset) = Self::segment_addr(addr);
-        self.pages.entry(page).or_insert_with(|| [0; 4096])[offset] = value;
+        self.pages.entry(page).or_insert_with(|| Page::zeroed())[offset] = value;
     }
 
     #[inline(always)]
     fn write_word(&mut self, addr: PhysAddr, value: u32) {
         let (page, offset) = Self::segment_addr(addr);
         debug_assert_eq!(offset % 4, 0);
-        let page = self.pages.entry(page).or_insert_with(|| [0; 4096]);
+        let page = self.pages.entry(page).or_insert_with(|| Page::zeroed());
         page[offset..=offset + 3].copy_from_slice(&value.to_be_bytes());
     }
 
     #[inline(always)]
-    fn write_page(&mut self, addr: PhysAddr, value: &[u8; 4096]) {
+    fn write_page(&mut self, addr: PhysAddr, value: &Page) {
         debug_assert_eq!(addr % 0x1000, 0);
-        let page = self.pages.entry(addr).or_insert_with(|| [0; 4096]);
-        page.copy_from_slice(value);
+        let page = self.pages.entry(addr).or_insert_with(|| Page::zeroed());
+        page.0 = value.0;
     }
 }
