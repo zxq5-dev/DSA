@@ -73,7 +73,8 @@ subi <sr1: Reg> <dst: Reg> <imm: u16>
 
 // Misc
 nop (zero/do nothing)
-int <imm: u6>
+int <imm16: u16>
+irt
 hlt
 
 // Atomic
