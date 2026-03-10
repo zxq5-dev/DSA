@@ -1,4 +1,5 @@
 #![feature(likely_unlikely)]
+#![feature(inherent_associated_types)]
 
 pub mod args;
 pub mod config;
