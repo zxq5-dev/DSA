@@ -13,6 +13,7 @@
 )]
 
 pub mod assembler;
+pub mod assemblerv2;
 // mod util;
 
 pub mod prelude {

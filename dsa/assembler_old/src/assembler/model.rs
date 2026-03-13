@@ -186,6 +186,7 @@ pub enum Token {
     Register(Register),
     Immediate(u32),
     StringLit(String),
+    CharLit(char),
     Opcode(Opcode),
 }
 
@@ -196,6 +197,7 @@ impl fmt::Display for Token {
             Self::Register(register) => write!(f, "{register}",),
             Self::Immediate(immediate) => write!(f, "{immediate}",),
             Self::StringLit(string_lit) => write!(f, "{string_lit}",),
+            Self::CharLit(char_lit) => write!(f, "{char_lit}",),
             Self::Opcode(opcode) => write!(f, "{opcode}",),
         }
     }
@@ -207,6 +209,7 @@ pub enum TokenType {
     Register,
     Immediate,
     StringLit,
+    CharLit,
     Opcode,
 }
 
@@ -218,6 +221,7 @@ impl TokenType {
             Token::Register(_) => Self::Register,
             Token::Immediate(_) => Self::Immediate,
             Token::StringLit(_) => Self::StringLit,
+            Token::CharLit(_) => Self::CharLit,
             Token::Opcode(_) => Self::Opcode,
         }
     }
