@@ -1,26 +1,23 @@
 use std::{
     hint::unlikely,
-    ops::{Add, AddAssign},
+    ops::AddAssign,
     sync::{
-        Arc,
         atomic::Ordering,
         mpsc::{self, TryRecvError},
+        Arc,
     },
     thread,
     time::{Duration, Instant},
 };
 
-use common::{
-    instructions::{Instruction, Opcode},
-    register::Register,
-};
-
+use common::isa::instructions::{Instruction, Opcode};
+use common::isa::register::Register;
 use crate::{
-    Page,
     config::{IoMapping, MemoryMap, RegionType},
-    io::{IoAccess, IoDevice, MappedDevice},
+    io::{IoDevice, MappedDevice},
     memory::{mmu::MMU, ram::RandomAccessMemory},
     processor::{interrupts::Interrupt, state::SharedState},
+    Page,
 };
 
 pub struct Emulator<Mem: RandomAccessMemory> {

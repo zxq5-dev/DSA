@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="EMPTY_MODULE" version="4">
+  <component name="NewModuleRootManager">
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/dsa/assembler_old/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/common/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/compiler/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/benches" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/linker/src" isTestSource="false" />
+      <excludeFolder url="file://$MODULE_DIR$/target" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>

@@ -1,18 +1,15 @@
 use clap::Parser;
-use common::{instructions::Instruction, register::Register};
+use common::isa::instructions::Instruction;
 use dsa::{
-    BulkAllocStore, Emulator, Page, RandomAccessMemory, SharedState,
-    args::DsaArgs,
-    io::display::{DisplayDevice, DisplayHandle},
+    args::DsaArgs, io::display::{DisplayDevice, DisplayHandle}, BulkAllocStore, Emulator, Page,
+    RandomAccessMemory,
+    SharedState,
 };
 use std::{
-    os::unix::thread::JoinHandleExt,
-    process::exit,
-    sync::{Arc, atomic::Ordering},
+    sync::{atomic::Ordering, Arc},
     thread,
     time::Duration,
 };
-
 fn main() {
     let args = DsaArgs::parse();
 

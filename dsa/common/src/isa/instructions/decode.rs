@@ -1,4 +1,5 @@
-use crate::{instructions::Instruction, register::Register};
+use crate::isa::instructions::Instruction;
+use crate::isa::register::Register;
 
 impl Instruction {
     #[inline]

@@ -1,4 +1,4 @@
-use common::instructions::Instruction;
+use common::isa::instructions::Instruction;
 use dsa::{BulkAllocStore, Emulator, Page, RandomAccessMemory};
 /// DSA Emulator Benchmark
 ///

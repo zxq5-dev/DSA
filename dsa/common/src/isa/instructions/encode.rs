@@ -1,9 +1,7 @@
 use std::ops::{Deref, DerefMut};
 
-use crate::{
-    instructions::{Instruction, Opcode},
-    register::Register,
-};
+use crate::isa::instructions::{Instruction, Opcode};
+use crate::isa::register::Register;
 
 impl From<u32> for Instruction {
     #[inline]
