@@ -1,17 +1,4 @@
 use clap::Parser;
-<<<<<<< HEAD
-use common::isa::instructions::Instruction;
-use dsa::{
-    args::DsaArgs, io::display::{DisplayDevice, DisplayHandle}, BulkAllocStore, Emulator, Page,
-    RandomAccessMemory,
-    SharedState,
-};
-use std::{
-    sync::{atomic::Ordering, Arc},
-    thread,
-    time::Duration,
-};
-=======
 
 use common::prelude::Instruction;
 use dsa::{Emulator, Page, args::DsaArgs, frontend::run_app};
@@ -19,7 +6,6 @@ use std::thread;
 
 const STACK_SIZE: usize = 1024 * 1024 * 16;
 
->>>>>>> refs/remotes/origin/main
 fn main() {
     let args = DsaArgs::parse();
 
