@@ -1,9 +1,8 @@
 use std::{fs, path::PathBuf};
 
-use clap::{Parser, ValueEnum};
-use serde::{Deserialize, Serialize};
+use clap::Parser;
 
-use crate::{MemoryMap, RandomAccessMemory, config::IoMapping, io::DeviceId};
+use crate::config::{IoMapping, MemoryMap};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -18,9 +17,6 @@ pub struct DsaArgs {
 
     #[arg(long = "iomap")]
     io_map: Option<PathBuf>,
-
-    #[arg(value_enum, long = "mem", default_value = "bulk-alloc")]
-    pub memory_bank: MemoryBank,
 }
 
 impl DsaArgs {
@@ -55,19 +51,4 @@ impl DsaArgs {
                 ron::from_str(include_str!("./config/default/dsa.iomap.ron")).unwrap()
             })
     }
-}
-
-#[derive(Debug, Clone, ValueEnum, Default)]
-pub enum MemoryBank {
-    #[cfg(feature = "mainstore-bulkalloc")]
-    #[default]
-    BulkAlloc,
-    #[cfg(feature = "mainstore-arraymap")]
-    ArrayMap,
-    #[cfg(feature = "mainstore-hashmap")]
-    HashMap,
-    #[cfg(feature = "mainstore-prealloc")]
-    PreAlloc,
-    #[cfg(feature = "mainstore-stackarray")]
-    StackArray,
 }

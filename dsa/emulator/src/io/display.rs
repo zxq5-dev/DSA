@@ -1,80 +1,62 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, AtomicU8, Ordering},
-};
+// use super::{IoAccess, IoHandle};
+use crate::{MemoryBank, Page, backend::memory::PhysAddr};
 
-use crate::{
-    io::{IoAccess, IoDevice},
-    processor::interrupts::Interrupt,
-};
+pub struct Display {
+    width: usize,
+    height: usize,
+    addr: PhysAddr,
 
-pub struct DisplayDevice {
-    buffer: Arc<Box<[AtomicU8]>>,
-    dirty: Arc<AtomicBool>,
+    mem: MemoryBank,
+    buffer: Vec<u8>,
+    visible: bool,
 }
 
-impl DisplayDevice {
-    pub fn new(width: usize, height: usize) -> (Self, DisplayHandle) {
-        let buffer = Arc::new(
-            (0..width * height)
-                .map(|_| AtomicU8::new(0))
-                .collect::<Vec<_>>()
-                .into_boxed_slice(),
-        );
-        let dirty = Arc::new(AtomicBool::new(false));
-
-        let handle = DisplayHandle {
-            buffer: Arc::clone(&buffer),
-            dirty: Arc::clone(&dirty),
-        };
-
-        (Self { buffer, dirty }, handle)
-    }
-}
-
-impl IoDevice for DisplayDevice {
-    fn size(&self) -> u32 {
-        (self.buffer.len()) as u32
-    }
-    fn access(&self) -> IoAccess {
-        IoAccess::WRITE
+impl Display {
+    pub fn new(width: u32, height: u32, addr: PhysAddr, mem: MemoryBank) -> Self {
+        Self {
+            width: width as usize,
+            height: height as usize,
+            addr,
+            mem,
+            buffer: Vec::new(),
+            visible: true,
+        }
     }
 
-    fn id(&self) -> super::DeviceId {
-        super::DeviceId::Display
+    pub fn visible(&mut self) -> &mut bool {
+        &mut self.visible
     }
 
-    fn write_word(&mut self, offset: u32, val: u32) -> Result<(), Interrupt> {
-        let bytes = val.to_le_bytes();
-        self.buffer[offset as usize].store(bytes[0], Ordering::Relaxed);
-        self.buffer[offset as usize + 1].store(bytes[1], Ordering::Relaxed);
-        self.buffer[offset as usize + 2].store(bytes[2], Ordering::Relaxed);
-        self.buffer[offset as usize + 3].store(bytes[3], Ordering::Relaxed);
-        self.dirty.store(true, Ordering::Relaxed);
-        Ok(())
+    pub fn width(&self) -> usize {
+        self.width
     }
 
-    fn write_byte(&mut self, offset: u32, val: u8) -> Result<(), Interrupt> {
-        self.buffer[offset as usize].store(val, Ordering::Relaxed);
-        self.dirty.store(true, Ordering::Relaxed);
-        Ok(())
-    }
-}
-
-pub struct DisplayHandle {
-    pub buffer: Arc<Box<[AtomicU8]>>,
-    pub dirty: Arc<AtomicBool>,
-}
-
-impl DisplayHandle {
-    pub fn is_dirty(&self) -> bool {
-        self.dirty.swap(false, Ordering::Relaxed)
+    pub fn height(&self) -> usize {
+        self.height
     }
 
-    pub fn read_all(&self) -> Vec<u8> {
-        self.buffer
-            .iter()
-            .map(|b| b.load(Ordering::Relaxed))
-            .collect()
+    fn internal_read(&self) -> Vec<u8> {
+        let pages = (0..((self.width * self.height).div_ceil(Page::SIZE)))
+            .map(|i| {
+                let page = self.mem.read_page(self.addr + i as u32 * 4096);
+                page.as_slice().to_owned()
+            })
+            .flatten()
+            .take((self.width * self.height) as usize)
+            .collect::<Vec<u8>>();
+        pages
+    }
+
+    pub fn changed(&mut self) -> bool {
+        let temp = self.internal_read();
+        if temp != self.buffer {
+            self.buffer = temp;
+            return true;
+        }
+        false
+    }
+
+    pub fn read(&mut self) -> Vec<u8> {
+        self.internal_read()
     }
 }

@@ -16,14 +16,12 @@ use common::{
 };
 
 use crate::{
-    Page,
+    MemoryBank, Page, SharedState,
+    backend::{memory::mmu::MMU, processor::interrupts::Interrupt},
     config::{IoMapping, MemoryMap, RegionType},
-    io::{IoAccess, IoDevice, MappedDevice},
-    memory::{mmu::MMU, ram::RandomAccessMemory},
-    processor::{interrupts::Interrupt, state::SharedState},
 };
 
-pub struct Emulator<Mem: RandomAccessMemory> {
+pub struct Emulator {
     internal_state: ProcessorSnapshot,
     shared_state: Arc<SharedState>,
 
@@ -33,10 +31,9 @@ pub struct Emulator<Mem: RandomAccessMemory> {
 
     // memory
     mmu: MMU,
-    mainstore: Mem,
+    mainstore: MemoryBank,
 
     // IO
-    mmio: Vec<MappedDevice>,
     mmio_region: Option<(u32, u32)>, // start end end of segment
 
     // optionals - not necessarily set on boot.
@@ -44,12 +41,13 @@ pub struct Emulator<Mem: RandomAccessMemory> {
 
     // Config params
     __mmap_configured: bool,
-    __io_configured: bool,
+
+    time: Instant,
 }
 
-unsafe impl<Mem: RandomAccessMemory> Send for Emulator<Mem> {}
-impl<Mem: RandomAccessMemory> Emulator<Mem> {
-    pub fn new(mem: Mem) -> Self {
+unsafe impl Send for Emulator {}
+impl Emulator {
+    pub fn new() -> Self {
         let (sender, receiver) = mpsc::channel::<u8>();
 
         Self {
@@ -61,24 +59,16 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
 
             memory_map: None,
             mmu: MMU::new(),
-            mainstore: mem,
+            mainstore: MemoryBank::new(),
 
             // mmio
-            mmio: Vec::new(),
             mmio_region: None,
 
             // Config params
-            __io_configured: false,
             __mmap_configured: false,
-        }
-    }
 
-    pub fn with_device(mut self, device: impl IoDevice + 'static) -> Self {
-        self.mmio.push(MappedDevice {
-            base: 0,
-            device: Box::new(device),
-        });
-        self
+            time: Instant::now(),
+        }
     }
 
     pub fn state_handle(&self) -> Arc<SharedState> {
@@ -91,25 +81,21 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
     }
 
     #[inline]
-    pub fn memory_mut(&mut self) -> &mut impl RandomAccessMemory {
+    pub fn memory_mut(&mut self) -> &mut MemoryBank {
         &mut self.mainstore
     }
 
     #[must_use]
     #[inline]
     pub fn reg(&self, reg: Register) -> u32 {
-        if reg as u8 == Register::Zero as u8 {
-            return 0;
-        }
-        debug_assert!((reg as usize) < ProcessorSnapshot::REG_COUNT);
+        debug_assert!((reg as u8) < Register::COUNT);
 
         unsafe { *self.internal_state.registers.get_unchecked(reg as usize) }
     }
 
     #[inline]
     pub fn mut_reg(&mut self, reg: Register) -> &mut u32 {
-        debug_assert!((reg as usize) < ProcessorSnapshot::REG_COUNT);
-
+        debug_assert!((reg as u8) < Register::COUNT);
         unsafe {
             self.internal_state
                 .registers
@@ -131,23 +117,6 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
         self
     }
 
-    pub fn apply_io_map(mut self, map: Vec<IoMapping>) -> Result<Self, String> {
-        if !self.__mmap_configured {
-            return Err("You must map memory before applying I/O mappings".to_string());
-        }
-
-        for entry in map {
-            if let Some(idx) = self.mmio.iter().position(|d| d.device.id() == entry.device) {
-                self.mmio[idx].base = entry.base;
-            } else {
-                eprintln!("WARN: no device registgered for {:?}", entry.device);
-            }
-        }
-
-        self.__io_configured = true;
-        Ok(self)
-    }
-
     #[cold]
     fn update(&mut self) {
         self.shared_state
@@ -157,7 +126,7 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
 
     #[cold]
     fn boot(&mut self) -> Result<(), String> {
-        if !(self.__io_configured && self.__mmap_configured) {
+        if !(self.__mmap_configured) {
             return Err("Emulator<Mem> not configured".to_string());
         }
 
@@ -165,48 +134,89 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
             MemoryMap::identity_map(&mut self.mmu, map.regions.get(0).unwrap());
         }
 
-        self.internal_state.running = true;
+        self.internal_state.halted = false;
         Ok(())
     }
 
     #[cold]
     fn shutdown(&mut self) {
-        self.internal_state.running = false;
+        self.internal_state.halted = true;
+    }
+
+    pub fn halt(&mut self) {
+        self.internal_state.halted = true;
+
+        // wait until we're un-halted.
+        while self.internal_state.halted {
+            self.wait_for_instructions();
+        }
+    }
+
+    pub fn check_update(&mut self) {
+        // UI requested a state update.
+        if self.shared_state.update_req.load(Ordering::Relaxed) {
+            self.update();
+        }
+
+        if self.shared_state.reseting.load(Ordering::Relaxed) {
+            self.internal_state.registers = [0; Register::COUNT as usize];
+            self.internal_state.clock = 0;
+
+            // sit in a wait loop while resetting.
+            while self.shared_state.reseting.load(Ordering::Relaxed) {
+                thread::sleep(Duration::from_millis(100));
+            }
+        }
     }
 
     #[cold]
-    pub fn idle_wait(&mut self) {
-        self.internal_state.running = false;
+    pub fn wait_for_instructions(&mut self) {
+        {
+            // record time for previous execution.
+            self.internal_state.time = self.time.elapsed();
+            self.update();
+            self.time = Instant::now();
+        }
 
-        // Wait for an interrupt or state update to continue.
+        // if paused from the UI thread, just wait.
+        while self.shared_state.paused.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_millis(10));
+            // UI is making changes / requesting updates.
+            self.check_update();
+        }
+
+        // if the cpu didn't halt on it's own then it's ready to run again.
+        if !self.internal_state.halted {
+            return;
+        }
+
         loop {
             // Check for interrupts.
             if let Ok(code) = self.interrupts.recv_timeout(Duration::from_millis(100)) {
+                self.internal_state.halted = false;
                 self.interrupt(Interrupt::Software(code));
                 break;
             }
 
-            // // If we've received a request to continue running. DEPRECATED (we can run through interrupts)
-            // if self.shared_state.running.load(Ordering::Relaxed) {
-            //     panic!("3");
-            //     break;
-            // }
-
-            // UI requested a state update.
-            if self.shared_state.update_req.load(Ordering::Relaxed) {
-                self.update();
-            }
+            // UI is resetting the emulator
+            self.check_update();
         }
-
-        self.internal_state.running = true;
     }
 
     pub fn run(&mut self) -> Result<(), String> {
-        self.boot()?;
+        // wait for UI to initialise emulator.
+        if self.shared_state.paused.load(Ordering::Relaxed) {
+            self.wait_for_instructions();
+        }
 
-        let mut time = Instant::now();
+        self.boot()?;
+        self.time = Instant::now();
 
         'emu: loop {
+            // so that it always returns zero. this is more performance friendly than checking
+            // for a zero register each access as it's branchless
+            *self.mut_reg(Register::Zero) = 0;
+
             // IMPORTANT
             // do not change anything about this loop. it's fully optimised afaik.
             // Check for commands or hardware Interrupts every 32k cycles
@@ -218,8 +228,8 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
                     }
                 }
 
-                if unlikely(!self.shared_state.running.load(Ordering::Relaxed)) {
-                    self.idle_wait();
+                if unlikely(self.shared_state.paused.load(Ordering::Relaxed)) {
+                    self.wait_for_instructions();
                 }
 
                 match self.interrupts.try_recv() {
@@ -227,24 +237,6 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
                     Err(TryRecvError::Disconnected) => break 'emu,
                     Err(TryRecvError::Empty) => {}
                 }
-            }
-
-            // if we got a halt instruction, wait
-            if unlikely(!self.internal_state.running) {
-                let mips = (self.internal_state.clock as u128 / time.elapsed().as_micros());
-                println!(
-                    "TIME TAKEN: {:?}, clock: {}, {}MIPS",
-                    time.elapsed(),
-                    self.internal_state.clock,
-                    mips
-                );
-                time = Instant::now();
-
-                // temporary while i figure out a better solution
-                // exit when we hit halt (not useful for a real os ofc)
-                break 'emu;
-
-                self.idle_wait();
             }
 
             let pc = self.reg(Register::Pcx);
@@ -261,23 +253,21 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
                 thread::sleep(Duration::from_micros(10));
             }
 
-            self.mut_reg(Register::Pcx).add_assign(4);
-
-            self.execute(Instruction(instruction));
-
-            // Check if executing the interrupt caused a fault.
+            // Check if the previous instruction caused a fault.
             if let Some(fault) = self.pending_fault {
-                self.pending_fault = None;
                 println!("WARN fault: {:?}", fault);
+                self.pending_fault = None;
                 self.interrupt(fault);
             }
+
+            self.mut_reg(Register::Pcx).add_assign(4);
+            self.execute(Instruction(instruction));
 
             // always increment clock.
             self.internal_state.clock += 1;
         }
 
         self.shutdown();
-
         Ok(())
     }
 
@@ -489,7 +479,7 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
                 Some(Opcode::Int) => {
                     self.interrupt(Interrupt::Software(word.imm16() as u8));
                 }
-                Some(Opcode::Hlt) => self.internal_state.running = false,
+                Some(Opcode::Hlt) => self.halt(),
                 Some(Opcode::IRet) => todo!(),
                 None => {}
             }
@@ -510,147 +500,57 @@ impl<Mem: RandomAccessMemory> Emulator<Mem> {
 
     #[inline]
     fn mem_read_byte(&mut self, addr: u32) -> u8 {
-        if unlikely(self.is_mmio(addr)) {
-            return self.io_read_byte(addr);
-        }
         self.mainstore.read_byte(addr)
     }
 
     #[inline]
     fn mem_write_byte(&mut self, addr: u32, val: u8) {
-        if unlikely(self.is_mmio(addr)) {
-            self.io_write_byte(addr, val);
-            return;
+        if addr == 0x40000 {
+            eprintln!("emulator wrote 0x{:08x} to uart", val);
         }
         self.mainstore.write_byte(addr, val);
     }
 
     #[inline]
     fn mem_read_word(&mut self, addr: u32) -> u32 {
-        if unlikely(self.is_mmio(addr)) {
-            return self.io_read_word(addr);
-        }
         self.mainstore.read_word(addr)
     }
 
     #[inline]
     fn mem_write_word(&mut self, addr: u32, val: u32) {
-        if unlikely(self.is_mmio(addr)) {
-            self.io_write_word(addr, val);
-            return;
-        }
         self.mainstore.write_word(addr, val);
     }
 
     #[inline]
     fn mem_read_page(&mut self, addr: u32) -> &Page {
-        if unlikely(self.is_mmio(addr)) {
-            // pages spanning MMIO don't really make sense
-            // treat as fault
-            self.pending_fault = Some(Interrupt::ProtectionFault);
-            return &Page::ZERO;
-        }
         self.mainstore.read_page(addr)
     }
 
     #[inline]
     fn mem_write_page(&mut self, addr: u32, val: &Page) {
-        if unlikely(self.is_mmio(addr)) {
-            self.pending_fault = Some(Interrupt::ProtectionFault);
-            return;
-        }
         self.mainstore.write_page(addr, val);
-    }
-
-    // single MMIO check reused by all of the above
-    #[inline]
-    fn is_mmio(&self, addr: u32) -> bool {
-        self.mmio_region
-            .map(|(base, end)| addr >= base && addr < end)
-            .unwrap_or(false)
     }
 
     fn fault(&mut self, interrupt: Interrupt) {
         self.pending_fault = Some(interrupt);
     }
-
-    #[inline]
-    fn get_device(&mut self, addr: u32) -> Option<(&mut Box<dyn IoDevice>, u32)> {
-        // Find the device that covers the address.
-        self.mmio
-            .iter_mut()
-            .find(|d| d.base <= addr && addr < d.base + d.device.size())
-            .map(|d| (&mut d.device, addr - d.base))
-    }
-    // --- cold IO paths ---
-
-    #[cold]
-    fn io_read_byte(&mut self, addr: u32) -> u8 {
-        if let Some((device, offset)) = self.get_device(addr) {
-            device.read_byte(offset).unwrap_or_else(|fault| {
-                self.fault(fault);
-                0
-            })
-        } else {
-            self.fault(Interrupt::UnmappedIo);
-            0
-        }
-    }
-
-    #[cold]
-    fn io_read_word(&mut self, addr: u32) -> u32 {
-        if let Some((device, offset)) = self.get_device(addr) {
-            device.read_word(offset).unwrap_or_else(|fault| {
-                self.fault(fault);
-                0
-            })
-        } else {
-            self.fault(Interrupt::UnmappedIo);
-
-            0
-        }
-    }
-
-    #[cold]
-    fn io_write_byte(&mut self, addr: u32, val: u8) {
-        if let Some((dev, offset)) = self.get_device(addr) {
-            dev.write_byte(offset, val).unwrap_or_else(|fault| {
-                self.fault(fault);
-            });
-        } else {
-            self.fault(Interrupt::UnmappedIo);
-        }
-    }
-
-    #[cold]
-    fn io_write_word(&mut self, addr: u32, val: u32) {
-        if let Some((dev, offset)) = self.get_device(addr) {
-            dev.write_word(offset, val).unwrap_or_else(|fault| {
-                self.fault(fault);
-            });
-        } else {
-            self.fault(Interrupt::UnmappedIo);
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
 pub struct ProcessorSnapshot {
-    pub running: bool,
+    pub halted: bool,
     pub clock: usize,
-    pub registers: [u32; Self::REG_COUNT],
+    pub time: Duration,
+    pub registers: [u32; Register::COUNT as usize],
 }
 
 impl Default for ProcessorSnapshot {
     fn default() -> Self {
         Self {
-            running: false,
+            halted: false,
             clock: 0,
-            registers: [0; Self::REG_COUNT],
+            time: Duration::ZERO,
+            registers: [0; Register::COUNT as usize],
         }
     }
-}
-
-impl ProcessorSnapshot {
-    const REG_COUNT: usize = 28;
 }

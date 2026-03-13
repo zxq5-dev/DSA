@@ -1,7 +1,8 @@
 [package]
 name = "emulator"
-version = "0.1.0"
-edition = "2024"
+version = "0.3.0"
+edition.workspace = true
+authors.workspace = true
 
 [[bin]]
 name = "dsa"
@@ -22,15 +23,14 @@ ron = "0.12.0"
 serde = { version = "1.0.228", features = ["derive"] }
 
 common = { path = "../common" }
+egui = "0.33.3"
+eframe = "0.33.3"
+egui_tiles = "0.14.1"
 #assembler = { path = "../assembler" }
 
 
-[[bench]]
-name = "bench_mainstore"
-harness = false
-
 [features]
-default = ["mainstore-bulkalloc"]
+default = ["mainstore-prealloc"]
 
 # Memory Bank Features
 mainstore-bulkalloc = [] # Fastest for Writes
