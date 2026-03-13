@@ -1,24 +1,27 @@
 use std::sync::{Arc, atomic::AtomicBool, mpsc};
 
-use crate::processor::processor::ProcessorSnapshot;
 use arc_swap::ArcSwap;
+
+use crate::backend::processor::processor::ProcessorSnapshot;
 
 pub struct SharedState {
     pub proc: ArcSwap<ProcessorSnapshot>,
 
-    pub running: AtomicBool,
+    pub reseting: AtomicBool,
+    pub paused: AtomicBool,
     pub update_req: AtomicBool,
 
-    sender: mpsc::Sender<u8>,
+    interrupt_queue: mpsc::Sender<u8>,
 }
 
 impl SharedState {
     pub fn new(sender: mpsc::Sender<u8>) -> Self {
         Self {
+            reseting: AtomicBool::new(false),
             proc: ArcSwap::new(Arc::new(ProcessorSnapshot::default())),
 
-            running: AtomicBool::new(true),
-            sender: sender,
+            paused: AtomicBool::new(true),
+            interrupt_queue: sender,
             update_req: AtomicBool::new(false),
         }
     }

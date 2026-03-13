@@ -1,10 +1,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Emulator, RandomAccessMemory,
-    io::DeviceId,
-    memory::{PhysAddr, mmu::MMU},
+    Emulator,
+    backend::memory::{PhysAddr, mmu::MMU},
+    // io::DeviceId,
 };
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[repr(u32)]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
@@ -36,7 +38,7 @@ pub struct MemoryMap {
 
 #[derive(Serialize, Deserialize)]
 pub struct IoMapping {
-    pub device: DeviceId,
+    // pub device: DeviceId,
     pub base: u32,
     pub size: u32,
 }
@@ -51,7 +53,7 @@ impl MemoryMap {
         }
     }
 
-    pub fn apply(&self, cpu: &mut Emulator<impl RandomAccessMemory>) {
+    pub fn apply(&self, cpu: &mut Emulator) {
         for reg in &self.regions {
             if reg.identity_map_on_boot {
                 Self::identity_map(cpu.mmu_mut(), reg);
