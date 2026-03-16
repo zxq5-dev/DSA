@@ -11,10 +11,10 @@ use crate::{
 };
 
 /// ## SERIAL LAYOUT: (from the perspective of code inside the emulator)
-/// - [base+0x00]: write valid flag - set by kernel after writing a byte to serial
-/// - [base+0x01]: write byte       - data payload for emulator to read
-/// - [base+0x02]: read valid flag  - set by emulator after writing a byte to serial
-/// - [base+0x03]: read byte        - data payload for kernel to read
+/// - [base+0x00]: ser_out valid flag - set by kernel after writing a byte to serial
+/// - [base+0x01]: ser_out byte       - data payload for emulator to read
+/// - [base+0x02]: ser_in valid flag  - set by emulator after writing a byte to serial
+/// - [base+0x03]: ser_in byte        - data payload for kernel to read
 pub struct Serial {
     pub read_rx: Receiver<u8>,
     pub write_tx: Sender<u8>,
@@ -33,20 +33,19 @@ impl Serial {
         rx: Receiver<u8>,
     ) {
         loop {
-            let word = mem.read_word(uart_base);
-
-            // Kernel → emulator: valid flag in bits 31:24, data in bits 23:16
-            if (word >> 24) as u8 == 0x01 {
-                let byte = (word >> 16) as u8;
-                let _ = tx.send(byte);
-                mem.write_word(uart_base, 0x00); // clear the whole word
+            let ser_out_valid = mem.read_byte(uart_base + 0);
+            // Kernel => emulator: valid flag in byte 0, data in byte 1
+            if ser_out_valid == 0x01 {
+                let ser_out = mem.read_byte(uart_base + 1);
+                let _ = tx.send(ser_out);
+                mem.write_byte(uart_base, 0x00); // clear the whole word
             }
 
-            // Emulator → kernel: your existing rx path
-            if (word >> 8) as u8 == 0x00 {
+            // Emulator => kernel: valid flag in byte 2, data in byte 3
+            let ser_in_valid = mem.read_byte(uart_base + 2);
+            if ser_in_valid == 0x00 {
                 if let Ok(byte) = rx.try_recv() {
                     state.interrupt_queue.send(Interrupt::SerialIn).unwrap();
-
                     mem.write_byte(uart_base + 3, byte);
                     mem.write_byte(uart_base + 2, 0x01);
                 }

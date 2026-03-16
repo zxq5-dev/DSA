@@ -2,8 +2,6 @@ include serial: "./serial.dsa"
 include idt: "./idt.dsa"
 include print: "./print.dsa"
 
-resb buff: 256
-
 dw stack: 0x1000
 _init:
     ldw stack, bpr
@@ -28,10 +26,8 @@ main:
 	//lwi 32, rg1
 	//push rg0
 	//push rg1
-	push zero
-	call serial::read_byte
-	pop rg0
-	//pop zero
+	
+	lwi serial::SERIAL_BUFFER, rg0
 	push rg0
 	call print::print
 	pop zero
@@ -42,3 +38,4 @@ main:
 	pop zero
 
     hlt
+	jmp main

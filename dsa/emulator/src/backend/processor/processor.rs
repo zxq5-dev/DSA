@@ -272,9 +272,16 @@ impl Emulator {
 
     #[inline]
     fn interrupt(&mut self, int: Interrupt) {
+        println!("Interrupt while at address {}", self.reg(Register::Pcx));
+
         self.push(Register::Pcx);
         *self.mut_reg(Register::Pcx) =
-            self.mem_read_word(self.reg(Register::Idr) + int.code() as u32 * 4)
+            self.mem_read_word(self.reg(Register::Idr) + int.code() as u32 * 4);
+
+        println!(
+            "Jumping to interrupt at address {}",
+            self.reg(Register::Pcx)
+        );
     }
 
     #[inline]
@@ -489,6 +496,11 @@ impl Emulator {
                 Some(Opcode::IRet) => {
                     self.pop(Register::Ret);
                     *self.mut_reg(Register::Pcx) = self.reg(Register::Ret);
+
+                    println!(
+                        "Returning from interrupt to address {}",
+                        self.reg(Register::Pcx)
+                    );
                 }
                 None => {}
             }
@@ -502,8 +514,12 @@ impl Emulator {
 
     #[inline]
     fn mem_write_byte(&mut self, addr: u32, val: u8) {
-        if addr == 0x40000 {
-            eprintln!("emulator wrote 0x{:08x} to uart", val);
+        if addr == 0x40000 || addr == 0x40001 || addr == 0x40002 || addr == 0x40003 {
+            eprintln!("emulator wrote 0x{:08x} to uart + {}", val, addr - 0x40000);
+
+            if addr == 0x40001 || addr == 0x40003 {
+                eprintln!("writing char {} to uart + {}", val as char, addr - 0x40000);
+            }
         }
         self.mainstore.write_byte(addr, val);
     }
