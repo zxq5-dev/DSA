@@ -1,5 +1,5 @@
 [package]
-name = "assembler_old"
+name = "assembler"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -13,7 +13,9 @@ name = "assembler"
 path = "src/lib.rs"
 
 [dependencies]
+clap = { version = "4.6.0", features = ["derive"] }
 common = { path = "../common" }
 
 num_cpus = "1.17.0"
+strum = { version = "0.28.0", features = ["derive"] }
 threadpool = "1.8.1"

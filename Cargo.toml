@@ -1,5 +1,5 @@
 [workspace]
-members = ["dsa/common", "dsa/assembler_old", "dsa/emulator", "dsa/linker", "dsa/compiler"]
+members = ["dsa/common", "dsa/assembler", "dsa/emulator", "dsa/linker", "dsa/compiler"]
 resolver = "3"
 
 [workspace.package]

@@ -1,15 +1,16 @@
 use eframe::NativeOptions;
 use eframe::egui;
+use std::mem;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 mod components;
+use components::{
+    Component, controller::Controller, display::Display, editor::Editor, framebuffer::FrameBuffer,
+    memory::MemoryInspector, registers::Registers, serial::Serial,
+};
 
-use crate::frontend::components::Component;
-use crate::frontend::components::framebuffer::FrameBuffer;
-use crate::io::serial::Serial;
 use crate::{MemoryBank, SharedState, config::VERSION};
-use components::{controller::Controller, display::Display, registers::Registers};
 
 pub fn run_app(state: Arc<SharedState>, mem_handle: MemoryBank) -> eframe::Result<()> {
     eframe::run_native(
@@ -90,6 +91,8 @@ impl DsaUi {
             Box::new(FrameBuffer::new(320, 240, 0x30000, mem_handle.clone())),
             Box::new(Registers::new(state.clone())),
             Box::new(Serial::new(0x40000, state.clone(), mem_handle.clone())),
+            Box::new(Editor::new(state.clone(), mem_handle.clone())),
+            Box::new(MemoryInspector::new(mem_handle.clone())),
         ];
         components.iter_mut().for_each(|c| *c.visible() = false);
 

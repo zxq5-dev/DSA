@@ -4,6 +4,8 @@ use arc_swap::ArcSwap;
 
 use crate::backend::processor::processor::ProcessorSnapshot;
 
+use super::interrupts::Interrupt;
+
 pub struct SharedState {
     pub proc: ArcSwap<ProcessorSnapshot>,
 
@@ -11,11 +13,11 @@ pub struct SharedState {
     pub paused: AtomicBool,
     pub update_req: AtomicBool,
 
-    interrupt_queue: mpsc::Sender<u8>,
+    pub interrupt_queue: mpsc::Sender<Interrupt>,
 }
 
 impl SharedState {
-    pub fn new(sender: mpsc::Sender<u8>) -> Self {
+    pub fn new(sender: mpsc::Sender<Interrupt>) -> Self {
         Self {
             reseting: AtomicBool::new(false),
             proc: ArcSwap::new(Arc::new(ProcessorSnapshot::default())),

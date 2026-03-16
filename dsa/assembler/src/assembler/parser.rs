@@ -42,16 +42,12 @@ impl Default for Program {
 
 impl Parser {
     pub fn parse_nodes(tokens: Vec<Token>) -> Result<Vec<Node>, AssembleError> {
-        println!("parsing");
-
         let mut self_ = Self {
             tokens: tokens.into_iter().rev().collect(),
             nodes: vec![],
         };
 
         while !self_.tokens.is_empty() {
-            println!("NEXT {}", self_.peek_next().unwrap());
-
             let ins = self_.parse_instruction()?;
             self_.nodes.push(ins);
         }
@@ -214,13 +210,10 @@ impl Parser {
             }
 
             Opcode::Ieq | Opcode::Ine | Opcode::Ilt | Opcode::Igt | Opcode::Ile | Opcode::Ige => {
-                println!("yes");
                 let src1 = expect_type!(self.next()?, Register, Symbol)?;
                 let src2 = expect_type!(self.next()?, Register, Symbol)?;
                 let dest = expect_type!(self.next()?, Register, Symbol)?;
                 args = vec![src1, src2, dest];
-
-                println!("done");
             }
 
             Opcode::Jez | Opcode::Jnz => {
@@ -306,8 +299,6 @@ impl Parser {
 
     fn parse_data_definition(&mut self, opcode: Opcode) -> Result<Vec<Token>, AssembleError> {
         let mut values = Vec::new();
-
-        println!("e {:?}", self.peek_next());
 
         let name = expect_type!(self.next()?, Symbol)?;
         values.push(name);

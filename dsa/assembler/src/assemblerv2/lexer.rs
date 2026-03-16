@@ -1,4 +1,8 @@
-use crate::assembler::{AssembleError, Token};
+use std::{str::FromStr, thread, time::Duration};
+
+use common::{asm::AsmOpcode, prelude::Register};
+
+use crate::assembler::{AssembleError, Module, Opcode, Symbol, Token, lexer::parse_opcode};
 
 pub struct Lexer {
     src: Vec<u8>,
@@ -13,10 +17,25 @@ impl Lexer {
         }
     }
 
-    pub fn lexer(&mut self) -> Result<Vec<Token>, AssembleError> {
+    pub fn run(&mut self) -> Result<Vec<Token>, AssembleError> {
         let mut tokens = Vec::new();
 
         while !self.src.is_empty() {
+            // thread::sleep(Duration::from_millis(10));
+            // println!("{}", *self.src.last().unwrap() as char);
+            // println!("{:?}", tokens);
+
+            if self.src.ends_with(b"\n")
+                || self.src.ends_with(b"\r")
+                || self.src.ends_with(b" ")
+                || self.src.ends_with(b",")
+                || self.src.ends_with(b".")
+                || self.src.ends_with(b":")
+            {
+                self.src.pop();
+                continue;
+            }
+
             if self.src.ends_with(b"//") {
                 self.src.pop();
                 self.src.pop();
@@ -24,7 +43,7 @@ impl Lexer {
                 continue;
             }
 
-            if self.src.ends_with(b"/*") {
+            if self.src.ends_with(b"*/") {
                 self.src.pop();
                 self.src.pop();
                 self.parse_comment_multiline();
@@ -34,15 +53,64 @@ impl Lexer {
             if self.src.ends_with(b"\"") {
                 self.src.pop();
                 tokens.push(Token::StringLit(self.parse_string_literal()));
+                continue;
             }
 
             if self.src.ends_with(b"'") {
                 self.src.pop();
                 tokens.push(Token::CharLit(self.parse_char_literal()));
+                continue;
             }
 
             if self.src.last().unwrap().is_ascii_digit() {
                 tokens.push(Token::Immediate(self.parse_number()));
+                continue;
+            }
+
+            if matches!(self.src.last().unwrap(), b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_') {
+                let mut buffer = String::new();
+
+                while matches!(self.src.last().unwrap(), b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_')
+                {
+                    buffer.push(self.src.pop().unwrap() as char);
+                }
+
+                if let Ok(opcode) = Opcode::from_str(&buffer) {
+                    tokens.push(Token::Opcode(opcode));
+                    continue;
+                }
+
+                if let Ok(register) = Register::from_str(&buffer) {
+                    tokens.push(Token::Register(register));
+                    continue;
+                }
+
+                // Check for qualified symbol: identifier::identifier
+                if self.src.ends_with(b"::") {
+                    self.src.pop();
+                    self.src.pop();
+                    let mut rhs = String::new();
+                    while matches!(
+                        self.src.last(),
+                        Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_')
+                    ) {
+                        rhs.push(self.src.pop().unwrap() as char);
+                    }
+                    if rhs.is_empty() {
+                        return Err(AssembleError::Generic);
+                    }
+                    tokens.push(Token::Symbol(Symbol {
+                        name: rhs,
+                        module: Module::Unresolved(buffer),
+                    }));
+                    continue;
+                }
+
+                tokens.push(Token::Symbol(Symbol {
+                    name: buffer,
+                    module: Module::Resolved(self.module_id),
+                }));
+                continue;
             }
         }
 
@@ -50,7 +118,7 @@ impl Lexer {
     }
 
     fn parse_number(&mut self) -> u32 {
-        match self.src.last_chunk::<2>() {
+        match self.src.last_chunk::<2>().map(|[x, y]| [*y, *x]).as_ref() {
             Some(b"0x") => {
                 self.src.pop();
                 self.src.pop();
@@ -93,10 +161,13 @@ impl Lexer {
                 }
                 n
             }
-            _ if self.src.last().is_some_and(|b| b.is_ascii_digit()) => {
+            // decimal number
+            _ if let Some(x) = self.src.last()
+                && x.is_ascii_digit() =>
+            {
                 let mut n = 0u32;
                 while let Some(&b) = self.src.last() {
-                    if b.is_ascii_digit() {
+                    if matches!(b, b'0'..=b'9') {
                         self.src.pop();
                         n = n * 10 + (b - b'0') as u32;
                     } else {
@@ -105,35 +176,27 @@ impl Lexer {
                 }
                 n
             }
-            None if let Some(x) = self.src.last()
-                && x.is_ascii_digit() =>
-            {
-                let x = *x;
-                self.src.pop();
-                (x - b'0') as u32
-            }
             _ => panic!("Invalid syntax"),
         }
     }
 
     // returns nothing as the assembler discards comments
     fn parse_comment(&mut self) {
-        while !self.src.is_empty() && self.src.ends_with(b"\n") {
+        while !self.src.is_empty() && !self.src.ends_with(b"\n") {
             self.src.pop();
         }
     }
 
     fn parse_comment_multiline(&mut self) {
-        while !self.src.is_empty() && self.src.ends_with(b"*/") {
+        while !self.src.is_empty() && !self.src.ends_with(b"*/") {
             self.src.pop();
         }
     }
 
     fn parse_string_literal(&mut self) -> String {
         let mut result = String::new();
-        while let Some(ch) = self.src.pop()
-            && self.src.ends_with(b"\"")
-        {
+        while self.src.last().is_some() && !self.src.ends_with(b"\"") {
+            let ch = self.src.pop().unwrap();
             if ch == b'\\' {
                 let escaped = self
                     .src
@@ -153,6 +216,8 @@ impl Lexer {
 
             result.push(ch as char);
         }
+
+        self.src.pop().unwrap();
 
         result
     }

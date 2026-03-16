@@ -222,7 +222,7 @@ impl fmt::Debug for Instruction {
             Some(op @ (Opcode::Shl | Opcode::Shr)) => {
                 write!(
                     f,
-                    "{op:?} {src:?}, {dest:?}, r:{rshamt:?} + i:{ishamt}",
+                    "{op:?} {src:?}, {dest:?}, {rshamt:?} + {ishamt}",
                     op = op,
                     src = self.src1_checked(),
                     dest = self.dest_checked(),

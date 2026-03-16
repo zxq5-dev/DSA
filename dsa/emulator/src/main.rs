@@ -47,5 +47,17 @@ fn main() {
         .spawn(move || emulator.run().unwrap())
         .unwrap();
 
-    run_app(state, mem_handle).unwrap()
+    if args.headless() {
+        run_server(&args);
+    } else {
+        run_app(state, mem_handle).unwrap()
+    }
+}
+
+fn run_server(args: &DsaArgs) {
+    if args.headless() {
+        println!("Running in headless mode");
+    } else {
+        println!("Running in GUI mode");
+    }
 }

@@ -15,6 +15,7 @@ pub enum Interrupt {
 
     // IRQ's (32-63)
     Hardware(u8),
+    SerialIn = 32,
 
     // Syscalls (64-255)
     // OS defined, program uses INT 64-127
@@ -33,6 +34,7 @@ impl Interrupt {
             Interrupt::WriteToReadOnly => 6,
             Interrupt::ReadFromWriteOnly => 7,
             Interrupt::UnmappedIo => 8,
+            Interrupt::SerialIn => 32,
             Interrupt::Hardware(x) => {
                 if *x < 32 || *x > 63 {
                     0

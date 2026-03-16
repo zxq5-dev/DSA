@@ -26,6 +26,8 @@ pub mod model;
 pub mod parser;
 pub mod resolver;
 
+use crate::assemblerv2::lexer::Lexer;
+
 // Re-exports
 pub use self::{
     codegen::codegen,
@@ -173,6 +175,7 @@ fn prepare_dependency(
 
     println!("{:20} {:20}", "Tokenising", filename);
     let tokens = lexer::lexer(src, file_hash)?;
+    // let tokens = Lexer::new(src, file_hash).run()?;
 
     println!("{:20} {:20}", "Parsing", filename);
     let parsed = Parser::parse_nodes(tokens)?;

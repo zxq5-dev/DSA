@@ -1,4 +1,83 @@
-use crate::{frontend::components::Component, io::serial::Serial};
+use std::sync::{
+    Arc,
+    atomic::Ordering,
+    mpsc::{Receiver, Sender},
+};
+
+use super::Component;
+use crate::{
+    MemoryBank, SharedState,
+    backend::{memory::PhysAddr, processor::interrupts::Interrupt},
+};
+
+/// ## SERIAL LAYOUT: (from the perspective of code inside the emulator)
+/// - [base+0x00]: write valid flag - set by kernel after writing a byte to serial
+/// - [base+0x01]: write byte       - data payload for emulator to read
+/// - [base+0x02]: read valid flag  - set by emulator after writing a byte to serial
+/// - [base+0x03]: read byte        - data payload for kernel to read
+pub struct Serial {
+    pub read_rx: Receiver<u8>,
+    pub write_tx: Sender<u8>,
+    pub read_buff: Vec<u8>,
+    pub write_buff: String,
+
+    pub visible: bool,
+}
+
+impl Serial {
+    fn uart_io_thread(
+        mem: MemoryBank,
+        state: Arc<SharedState>,
+        uart_base: PhysAddr,
+        tx: Sender<u8>,
+        rx: Receiver<u8>,
+    ) {
+        loop {
+            let word = mem.read_word(uart_base);
+
+            // Kernel → emulator: valid flag in bits 31:24, data in bits 23:16
+            if (word >> 24) as u8 == 0x01 {
+                let byte = (word >> 16) as u8;
+                let _ = tx.send(byte);
+                mem.write_word(uart_base, 0x00); // clear the whole word
+            }
+
+            // Emulator → kernel: your existing rx path
+            if (word >> 8) as u8 == 0x00 {
+                if let Ok(byte) = rx.try_recv() {
+                    state.interrupt_queue.send(Interrupt::SerialIn).unwrap();
+
+                    mem.write_byte(uart_base + 3, byte);
+                    mem.write_byte(uart_base + 2, 0x01);
+                }
+            }
+
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+
+    pub fn new(uart_base: PhysAddr, state: Arc<SharedState>, mem_handle: MemoryBank) -> Self {
+        let (read_tx, read_rx) = std::sync::mpsc::channel();
+        let (write_tx, write_rx) = std::sync::mpsc::channel();
+        let _ = std::thread::spawn(move || {
+            Self::uart_io_thread(mem_handle, state, uart_base, read_tx, write_rx)
+        });
+
+        Self {
+            visible: false,
+            write_tx,
+            read_rx,
+            read_buff: Vec::new(),
+            write_buff: String::new(),
+        }
+    }
+
+    pub fn update(&mut self) {
+        while let Ok(byte) = self.read_rx.try_recv() {
+            self.read_buff.push(byte);
+        }
+    }
+}
 
 impl Component for Serial {
     fn title(&self) -> &str {
@@ -9,9 +88,23 @@ impl Component for Serial {
         &mut self.visible
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn ui(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
         self.update();
 
-        ui.label(String::from_utf8(self.buffer.clone()).unwrap());
+        // Text field for input and a send button
+        ui.text_edit_multiline(&mut self.write_buff);
+        if ui.button("Send").clicked() {
+            self.write_buff.push(0 as char);
+            for byte in self.write_buff.bytes() {
+                self.write_tx.send(byte).unwrap();
+            }
+            self.write_buff.clear();
+        }
+
+        // Display received data
+        ui.label(String::from_utf8(self.read_buff.clone()).unwrap());
+        if ui.button("Clear").clicked() {
+            self.read_buff.clear();
+        }
     }
 }

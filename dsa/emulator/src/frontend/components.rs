@@ -1,6 +1,8 @@
 pub mod controller;
 pub mod display;
+pub mod editor;
 pub mod framebuffer;
+pub mod memory;
 pub mod registers;
 pub mod serial;
 

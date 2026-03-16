@@ -83,12 +83,14 @@ impl Component for Controller {
             // Status info
             ui.label(format!(
                 "Status: {}",
-                match (state.halted, paused) {
-                    (true, false) => "Halted",
-                    (_, false) => "Running",
-                    (_, true) => "Paused",
+                match paused {
+                    true => "Paused",
+                    false => "Running",
                 }
             ));
+
+            ui.label(format!("Halted: {}", state.halted));
+            ui.separator();
 
             let pcx = state.registers[Register::Pcx as usize];
             let clock = state.clock;
@@ -97,7 +99,7 @@ impl Component for Controller {
 
             ui.label(format!("Clock: {clock}"));
             ui.label(format!("Pcx: 0x{pcx:08X}"));
-            ui.label(format!("Elapsed: {}micros", time));
+            ui.label(format!("Elapsed: {} micros", time));
             ui.label(format!("Freq: {}MHz", mips));
         });
     }

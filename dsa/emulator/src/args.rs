@@ -17,9 +17,16 @@ pub struct DsaArgs {
 
     #[arg(long = "iomap")]
     io_map: Option<PathBuf>,
+
+    #[arg(long = "headless")]
+    headless: bool,
 }
 
 impl DsaArgs {
+    pub fn headless(&self) -> bool {
+        self.headless
+    }
+
     pub fn get_memory_map(&self) -> MemoryMap {
         self.memory_map
             .as_ref()
