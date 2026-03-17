@@ -272,14 +272,14 @@ impl Emulator {
 
     #[inline]
     fn interrupt(&mut self, int: Interrupt) {
-        println!("Interrupt while at address {}", self.reg(Register::Pcx));
+        println!("Interrupt while at address {:04X}", self.reg(Register::Pcx));
 
         self.push(Register::Pcx);
         *self.mut_reg(Register::Pcx) =
             self.mem_read_word(self.reg(Register::Idr) + int.code() as u32 * 4);
 
         println!(
-            "Jumping to interrupt at address {}",
+            "Jumping to interrupt at address {:04X}",
             self.reg(Register::Pcx)
         );
     }
@@ -498,7 +498,7 @@ impl Emulator {
                     *self.mut_reg(Register::Pcx) = self.reg(Register::Ret);
 
                     println!(
-                        "Returning from interrupt to address {}",
+                        "Returning from interrupt to address {:04X}",
                         self.reg(Register::Pcx)
                     );
                 }

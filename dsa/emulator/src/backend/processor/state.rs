@@ -12,7 +12,6 @@ pub struct SharedState {
     pub reseting: AtomicBool,
     pub paused: AtomicBool,
     pub update_req: AtomicBool,
-
     pub interrupt_queue: mpsc::Sender<Interrupt>,
 }
 

@@ -95,7 +95,12 @@ impl Component for Controller {
             let pcx = state.registers[Register::Pcx as usize];
             let clock = state.clock;
             let time = state.time.as_micros();
-            let mips = state.clock as u128 / time;
+
+            let mips = if time != 0 {
+                state.clock as u128 / time
+            } else {
+                0
+            };
 
             ui.label(format!("Clock: {clock}"));
             ui.label(format!("Pcx: 0x{pcx:08X}"));

@@ -32,7 +32,7 @@ _loop_start:
 setup_io: func
     push rg0
 
-    lwi serial::serial_isr, rg0
+    lwi serial::isr, rg0
     stw rg0, idr, 128 // 32*4, interrupt idx 32
 
     pop rg0

@@ -1,7 +1,10 @@
-use std::sync::{
-    Arc,
-    atomic::Ordering,
-    mpsc::{Receiver, Sender},
+use std::{
+    collections::VecDeque,
+    sync::{
+        Arc,
+        atomic::Ordering,
+        mpsc::{Receiver, Sender},
+    },
 };
 
 use super::Component;
@@ -32,7 +35,13 @@ impl Serial {
         tx: Sender<u8>,
         rx: Receiver<u8>,
     ) {
+        let mut write_buffer: VecDeque<u8> = VecDeque::new();
+
         loop {
+            while let Ok(byte) = rx.try_recv() {
+                write_buffer.push_back(byte);
+            }
+
             let ser_out_valid = mem.read_byte(uart_base + 0);
             // Kernel => emulator: valid flag in byte 0, data in byte 1
             if ser_out_valid == 0x01 {
@@ -41,14 +50,19 @@ impl Serial {
                 mem.write_byte(uart_base, 0x00); // clear the whole word
             }
 
-            // Emulator => kernel: valid flag in byte 2, data in byte 3
-            let ser_in_valid = mem.read_byte(uart_base + 2);
-            if ser_in_valid == 0x00 {
-                if let Ok(byte) = rx.try_recv() {
-                    state.interrupt_queue.send(Interrupt::SerialIn).unwrap();
-                    mem.write_byte(uart_base + 3, byte);
-                    mem.write_byte(uart_base + 2, 0x01);
+            if !write_buffer.is_empty() {
+                // Emulator => kernel: valid flag in byte 2, data in byte 3
+                let ser_in_valid = mem.read_byte(uart_base + 2);
+                if ser_in_valid == 0x00 {
+                    if let Some(byte) = write_buffer.pop_front() {
+                        mem.write_byte(uart_base + 3, byte);
+                        mem.write_byte(uart_base + 2, 0x01);
+                    }
                 }
+
+                std::thread::sleep(std::time::Duration::from_millis(2));
+
+                state.interrupt_queue.send(Interrupt::SerialIn).unwrap();
             }
 
             std::thread::sleep(std::time::Duration::from_millis(1));

@@ -101,11 +101,11 @@ impl Component for MemoryInspector {
                             ui.end_row();
 
                             // Memory data (8 bytes per row)
-                            for (row, word) in (0..self.view_size / 4)
+                            for (offset, word) in (0..self.view_size / 4)
                                 .map(|i| i * 4)
                                 .map(|i| (i, self.memory.read_word(self.view_addr + i)))
                             {
-                                let row_address = self.view_addr + (row * 4);
+                                let row_address = self.view_addr + offset;
                                 ui.monospace(format!("0x{row_address:08X} ({row_address})"));
                                 for byte in word.to_le_bytes() {
                                     ui.monospace(format!("{byte:02X}"));
