@@ -5,9 +5,11 @@
       <sourceFolder url="file://$MODULE_DIR$/dsa/assembler_old/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/dsa/common/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/dsa/compiler/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/benches" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/dsa/linker/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/assembler/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/backend/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/frontend/benches" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/frontend/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />
