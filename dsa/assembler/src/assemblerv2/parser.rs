@@ -2,11 +2,11 @@ use std::path::PathBuf;
 
 use common::asm::{AsmInstruction, AsmOpcode};
 
-use crate::assembler::Symbol;
+use crate::assembler::{Symbol};
 
 use crate::{expect_tt, expect_value};
 
-use super::{Token, error::AssembleError};
+use super::{error::AssembleError, Token};
 
 pub struct AsmNode {
     pub label: Option<Symbol>,

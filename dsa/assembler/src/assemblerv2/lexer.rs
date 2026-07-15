@@ -2,7 +2,8 @@ use std::{str::FromStr, thread, time::Duration};
 
 use common::{asm::AsmOpcode, prelude::Register};
 
-use crate::assembler::{AssembleError, Module, Opcode, Symbol, Token, lexer::parse_opcode};
+use crate::assembler::{AssembleError, Module, Symbol};
+use crate::assemblerv2::Token;
 
 pub struct Lexer {
     src: Vec<u8>,
@@ -75,7 +76,7 @@ impl Lexer {
                     buffer.push(self.src.pop().unwrap() as char);
                 }
 
-                if let Ok(opcode) = Opcode::from_str(&buffer) {
+                if let Ok(opcode) = AsmOpcode::from_str(&buffer) {
                     tokens.push(Token::Opcode(opcode));
                     continue;
                 }

@@ -11,8 +11,11 @@ use std::{
     },
     thread,
 };
-
+use std::collections::HashMap;
+use std::io::Cursor;
+use common::formats::binary_dse::{DseExecutable, SymbolEntry};
 use common::prelude::Instruction;
+use crate::assembler::resolver2::{resolve_address, resolve_dependencies, resolve_symbols, split_sections, SectionId};
 
 // Module declarations
 #[macro_use]
@@ -21,12 +24,14 @@ pub mod macros;
 #[allow(clippy::module_inception)]
 pub mod codegen;
 pub mod expand;
-pub mod lexer;
-pub mod model;
-pub mod parser;
-pub mod resolver;
 
-use crate::assemblerv2::lexer::Lexer;
+mod lexer;
+mod model;
+pub mod parser;
+// pub mod resolver;
+pub mod resolver2;
+
+
 
 // Re-exports
 pub use self::{
@@ -35,7 +40,7 @@ pub use self::{
     lexer::lexer,
     model::{Module, Node, Opcode, Symbol, Token, TokenType},
     parser::{Parser, Program},
-    resolver::{create_sections, resolve_dependencies, resolve_symbols},
+    // resolver::{create_sections, resolve_dependencies, resolve_symbols},
 };
 
 pub struct Assembler {
@@ -67,23 +72,33 @@ impl Assembler {
         let tx = self.result_tx.clone();
 
         thread::spawn(move || match assemble(&src) {
-            Ok(res) => {
-                let buffer: Vec<u8> = res
-                    .iter()
-                    .flat_map(|instruction| instruction.to_le_bytes())
-                    .collect();
-                tx.send(Ok(buffer))
-                    .expect("Failed to send compilation result from worker thread");
+            Ok(exe) => {
+                let mut buffer = Cursor::new(Vec::new());
+                match exe.write(&mut buffer) {
+                    Ok(()) => {
+                        tx.send(Ok(buffer.into_inner()))
+                            .expect("Failed to send compilation result from worker thread");
+                    }
+                    Err(e) => {
+                        tx.send(Err(AssembleError::Generic))
+                            .expect("...");
+                    }
+                }
             }
-            Err(err) => {
-                tx.send(Err(err))
-                    .expect("Failed to send compilation error from worker thread");
-            }
+            Err(err) => { /* unchanged */ }
         });
 
         self.is_running = true;
     }
 
+    /// Polls the result channel to check if a compilation result is ready.
+    ///
+    /// This method attempts a non-blocking read (`try_recv`) from the result receiver.
+    /// It returns `Some(Ok(Vec<u8>))` if the compilation successfully finished and
+    /// the binary output is available, or `None` if no result was received yet.
+    ///
+    /// If it receives an error via `mpsc::TryRecvError::Disconnected`, it indicates that
+    /// the worker thread terminated unexpectedly, returning a specific error string.
     pub fn poll(&mut self) -> Option<Result<Vec<u8>, String>> {
         if !self.is_running {
             return None;
@@ -130,35 +145,113 @@ impl Assembler {
 
 impl Assembler {}
 
-fn assemble(src: &Path) -> Result<Vec<Instruction>, AssembleError> {
+// fn assemble(src: &Path) -> Result<Vec<Instruction>, AssembleError> {
+//     let mut modules = HashSet::new();
+//     let mut program = Program::new();
+//
+//     let hash = quick_hash(src);
+//
+//     if modules.contains(&hash) {
+//         return Ok(vec![]);
+//     }
+//
+//     prepare_dependency(src, &mut modules, &mut program)?;
+//
+//     let mut nodes = program.nodes.clone();
+//
+//     println!("PRE LINK");
+//     for node in &nodes {
+//         println!("{:?}", node);
+//     }
+//
+//     create_sections(&mut nodes)?;
+//     resolve_symbols(&mut nodes)?;
+//
+//     println!("Generating assembly output...");
+//
+//     let instructions = codegen(nodes)?;
+//
+//     println!("Compilation Successful");
+//     Ok(instructions)
+// }
+
+fn assemble(src: &Path) -> Result<DseExecutable, AssembleError> {
     let mut modules = HashSet::new();
     let mut program = Program::new();
 
-    let hash = quick_hash(src);
-
-    if modules.contains(&hash) {
-        return Ok(vec![]);
-    }
-
     prepare_dependency(src, &mut modules, &mut program)?;
 
-    let mut nodes = program.nodes.clone();
+    let nodes = program.nodes.clone();
 
     println!("PRE LINK");
     for node in &nodes {
         println!("{:?}", node);
     }
 
-    create_sections(&mut nodes)?;
-    resolve_symbols(&mut nodes)?;
+    let (data_nodes, mut text_nodes) = split_sections(nodes);
+    let symbol_table = resolve_symbols(&data_nodes, &mut text_nodes)?;
+    let text_len = text_nodes.len() as u32;
 
     println!("Generating assembly output...");
+    let instructions = codegen(text_nodes)?;
+    let text: Vec<u32> = instructions
+        .iter()
+        .map(|i| i.0).collect();
 
-    let instructions = codegen(nodes)?;
+    let data = build_data_bytes(&data_nodes)?;
+
+    // Build string table + SymbolEntry list from the resolved symbol table
+    let mut string_table = Vec::new();
+    let mut symbols = Vec::new();
+    for (symbol, entry) in &symbol_table {
+        let name_offset = string_table.len() as u32;
+        string_table.extend_from_slice(symbol.name.as_bytes());
+        string_table.push(0); // null terminator
+
+        symbols.push(SymbolEntry {
+            name_offset,
+            value: resolve_address(*entry, text_len),
+            section: match entry.1 {
+                SectionId::Text => 2,
+                SectionId::Data => 1,
+            },
+            binding: 1, // global — refine later if adding local/weak
+            _pad: 0,
+        });
+    }
+
+    // Entry point: first symbol to jump to is '_init'
+    let entry_point = symbol_table
+        .iter()
+        .find(|(sym, _)| sym.name == "_init")
+        .map(|(_, entry)| resolve_address(*entry, text_len))
+        .ok_or(AssembleError::UndefinedSymbol(Symbol {
+            name: "_init".to_string(),
+            module: Module::Resolved(0),
+        }))?;
 
     println!("Compilation Successful");
-    Ok(instructions)
+
+    Ok(DseExecutable::new(
+        symbols.as_slice(),
+        &string_table,
+        &data,
+        &text,
+        entry_point,
+    ).unwrap())
 }
+
+fn build_data_bytes(data_nodes: &[Node]) -> Result<Vec<u8>, AssembleError> {
+    let mut bytes = Vec::with_capacity(data_nodes.len() * 4);
+    for node in data_nodes {
+        let Token::Immediate(value) = node.arg(0)? else {
+            return Err(AssembleError::InvalidArg);
+        };
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    Ok(bytes)
+}
+
 
 fn prepare_dependency(
     path: &Path,

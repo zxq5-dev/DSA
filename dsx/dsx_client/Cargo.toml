@@ -1,0 +1,7 @@
+[package]
+name = "dsx_client"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+
+[dependencies]

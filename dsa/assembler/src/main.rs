@@ -1,5 +1,5 @@
 use assembler::prelude::*;
-use clap::{Parser, arg, command};
+use clap::{Parser, arg};
 use std::{fs, path::PathBuf};
 
 #[derive(Parser, Debug, Clone)]
@@ -23,11 +23,4 @@ fn main() {
         eprintln!("Failed to write to output file: {e}");
         std::process::exit(1);
     }
-
-    // let input = fs::read_to_string("../../dsa_resources/framebuffer.dsa").unwrap();
-    // let output = asm(&input).unwrap();
-
-    // for token in output {
-    //     println!("{:?}", token);
-    // }
 }

@@ -78,7 +78,7 @@ fn build_instruction(node: &Node) -> Result<Instruction, AssembleError> {
 
 fn ins_mov(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(src_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -98,7 +98,7 @@ fn ins_mov(
 
 fn ins_cmov(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(src_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -122,7 +122,7 @@ fn ins_cmov(
 
 fn ins_ldx_stx(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(src_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -153,7 +153,7 @@ fn ins_ldx_stx(
 
 fn ins_stack(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(reg_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -169,7 +169,7 @@ fn ins_stack(
 
 fn ins_load_imm(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(value_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -190,7 +190,7 @@ fn ins_load_imm(
 
 fn ins_jump_unconditional(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(addr_imm_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -212,7 +212,7 @@ fn ins_jump_unconditional(
 
 fn ins_jump_conditional(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(condition_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -239,7 +239,7 @@ fn ins_jump_conditional(
 
 fn ins_comparison(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(left_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -267,7 +267,7 @@ fn ins_comparison(
 
 fn ins_bitshift(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(src_reg) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -296,7 +296,7 @@ fn ins_bitshift(
 
 fn ins_arithmetic(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(left_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -327,7 +327,7 @@ fn ins_arithmetic(
 
 fn ins_imm_arithmetic(
     opcode: Opcode,
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(reg_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -350,7 +350,7 @@ fn ins_imm_arithmetic(
     })
 }
 
-fn ins_not(args: &[crate::assembler::model::Token]) -> Result<Instruction, AssembleError> {
+fn ins_not(args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(reg_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -363,7 +363,7 @@ fn ins_not(args: &[crate::assembler::model::Token]) -> Result<Instruction, Assem
     Ok(Instruction::not(src, dest))
 }
 
-fn ins_interrupt(args: &[crate::assembler::model::Token]) -> Result<Instruction, AssembleError> {
+fn ins_interrupt(args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(code_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -373,7 +373,7 @@ fn ins_interrupt(args: &[crate::assembler::model::Token]) -> Result<Instruction,
 }
 
 fn build_data_instruction(
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(immediate_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
@@ -384,7 +384,7 @@ fn build_data_instruction(
 }
 
 fn build_segment_instruction(
-    args: &[crate::assembler::model::Token],
+    args: &[Token],
 ) -> Result<Instruction, AssembleError> {
     let Some(immediate_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));

@@ -7,9 +7,13 @@
       <sourceFolder url="file://$MODULE_DIR$/dsa/compiler/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/dsa/linker/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/dsa/assembler/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/backend/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/frontend/benches" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/frontend/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/disassembler/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/emulator_core/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/emulator_ui/benches" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/emulator_ui/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_client/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_common/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_server/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

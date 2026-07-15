@@ -7,4 +7,5 @@ edition = "2024"
 path = "src/lib.rs"
 
 [dependencies]
+binrw = "0.15.1"
 strum = { version = "0.28.0", features = ["derive"] }
