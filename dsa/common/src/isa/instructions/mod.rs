@@ -71,7 +71,8 @@ pub enum Opcode {
     // system
     Int = 41,
     IRet = 42,
-    Hlt = 43,
+    // Acs = 43,
+    Hlt = 44,
 }
 
 impl Opcode {
