@@ -1,8 +1,12 @@
-use egui::Vec2;
+use std::any::Any;
+use egui::{Ui, Vec2, WidgetText};
+use egui_tiles::TileId;
 use emulator_core::{
     memory::PhysAddr,
     memory::ram::{MemoryBank, Page}
 };
+use crate::ui::debugger::Action;
+use crate::ui::debugger::panels::TilePane;
 use super::Component;
 
 pub struct FrameBuffer {
@@ -76,6 +80,21 @@ impl FrameBuffer {
             .iter()
             .flat_map(|&pixel| pixel.to_le_bytes())
             .collect()
+    }
+}
+
+impl TilePane for FrameBuffer {
+    fn title(&self) -> WidgetText {
+        "Framebuffer".into()
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
+        Component::ui(self, ui);
+        None
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }
 

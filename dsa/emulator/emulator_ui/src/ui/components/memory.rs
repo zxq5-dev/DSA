@@ -1,7 +1,12 @@
+use std::any::Any;
 use std::num::ParseIntError;
+use egui::{Ui, WidgetText};
 use egui_extras::{Column, TableBuilder};
+use egui_tiles::{Tile, TileId};
 use common::prelude::Instruction;
 use emulator_core::memory::ram::MemoryBank;
+use crate::ui::debugger::Action;
+use crate::ui::debugger::panels::TilePane;
 use super::Component;
 
 pub struct MemoryInspector {
@@ -13,11 +18,7 @@ pub struct MemoryInspector {
     addr_input: String,
 
     // settings
-    show_bytes: bool,
-    show_words: bool,
-    show_ascii: bool,
-    show_instruction: bool,
-    show_decimal: bool,
+    memory_viewer: MemoryViewer
 }
 
 impl MemoryInspector {
@@ -30,12 +31,24 @@ impl MemoryInspector {
             visible: false,
             addr_input: String::from("0x00"),
 
-            show_bytes: true,
-            show_words: true,
-            show_ascii: true,
-            show_instruction: true,
-            show_decimal: true,
+            memory_viewer: MemoryViewer::new()
         }
+    }
+}
+
+
+impl TilePane for MemoryInspector {
+    fn title(&self) -> WidgetText {
+        "Memory Inspector".into()
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
+        Component::ui(self, ui);
+        None
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }
 
@@ -49,56 +62,74 @@ impl Component for MemoryInspector {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
-        // Right column - Memory
-        // ui.vertical(|ui| {
-        //     ui.add_space(10.0);
-        // });
-        // Memory table
+        ui.horizontal(|ui| {
+            ui.label("Address:");
 
+            let address_response = ui.add(
+                egui::TextEdit::singleline(&mut self.addr_input)
+                    .hint_text("0x1000 or 4096")
+                    .desired_width(150.0),
+            );
+
+            ui.add_space(10.0);
+
+            // Search button
+            let search_clicked = ui.button("🔍 Search").clicked();
+
+            // Handle Enter key in text field
+            let enter_pressed =
+                address_response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+
+            if search_clicked || enter_pressed {
+                if let Ok(new) = parse_address(&self.addr_input) {
+                    if new % 4 == 0 {
+                        self.view_addr = new;
+                    } else {
+                        println!("Address must be 4-byte aligned");
+                    }
+                } else {
+                    println!("Invalid address");
+                    // state.error_log.push("Invalid address".to_string());
+                }
+            }
+
+            ui.label("(hex or decimal)");
+        });
+
+        let mut window = vec![0u8; self.view_size as usize];
+        for i in 0..self.view_size {
+            window[i as usize] = self.memory.read_byte(self.view_addr + i as u32);
+        }
+
+        self.memory_viewer.ui(ui, &window, self.view_addr as usize)
+    }
+}
+
+
+pub struct MemoryViewer {
+    show_bytes: bool,
+    show_words: bool,
+    show_ascii: bool,
+    show_instruction: bool,
+    show_decimal: bool,
+}
+
+impl MemoryViewer {
+    pub fn new() -> Self {
+        Self {
+            show_bytes: true,
+            show_words: true,
+            show_ascii: true,
+            show_instruction: true,
+            show_decimal: true,
+        }
+    }
+
+    pub fn ui(&mut self, ui: &mut egui::Ui, memory: &[u8], offset: usize) {
         egui::ScrollArea::vertical()
             .auto_shrink([false; 2])
             .id_salt("memory_inspector_scroll")
             .show(ui, |ui| {
-
-                // ui.heading("Memory Inspector");
-                // ui.add_space(10.0);
-                //
-                // // Address input section
-                ui.horizontal(|ui| {
-                    ui.label("Address:");
-
-                    let address_response = ui.add(
-                        egui::TextEdit::singleline(&mut self.addr_input)
-                            .hint_text("0x1000 or 4096")
-                            .desired_width(150.0),
-                    );
-
-                    ui.add_space(10.0);
-
-                    // Search button
-                    let search_clicked = ui.button("🔍 Search").clicked();
-
-                    // Handle Enter key in text field
-                    let enter_pressed =
-                        address_response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-
-                    if search_clicked || enter_pressed {
-                        if let Ok(new) = parse_address(&self.addr_input) {
-                            if new % 4 == 0 {
-                                self.view_addr = new;
-                            } else {
-                                println!("Address must be 4-byte aligned");
-                            }
-                        } else {
-                            println!("Invalid address");
-                            // state.error_log.push("Invalid address".to_string());
-                        }
-                    }
-
-                    ui.label("(hex or decimal)");
-                });
-
-
                 ui.horizontal(|ui| {
                     ui.toggle_value(&mut self.show_bytes, "Bytes");
                     ui.toggle_value(&mut self.show_words, "Words");
@@ -162,12 +193,11 @@ impl Component for MemoryInspector {
                     })
                     .body(|mut body| {
                         // Process bytes in chunks of 4
-                        for (line_num, value) in (0..self.view_size / 4)
-                            .map(|i| (i, self.memory.read_word(self.view_addr + i * 4))) {
+                        for (line_num, chunk) in memory.as_chunks::<4>().0.iter().enumerate() {
                             body.row(18.0, |mut row| {
-                                let address = line_num * 4 * self.view_addr;
+                                let address = line_num * 4 + offset;
 
-                                let chunk = value.to_le_bytes();
+                                let value = u32::from_le_bytes(*chunk);
 
                                 // Address column
                                 row.col(|ui| {
@@ -216,10 +246,9 @@ impl Component for MemoryInspector {
                                 }
 
                                 if self.show_ascii {
-                                    let ascii = value.to_le_bytes();
                                     row.col(|ui| {
                                         ui.label(
-                                            egui::RichText::new(String::from_utf8_lossy(&ascii))
+                                            egui::RichText::new(String::from_utf8_lossy(chunk))
                                                 .font(egui::FontId::monospace(12.0))
                                                 .color(egui::Color32::from_rgb(100, 255, 255)),
                                         );
@@ -242,7 +271,6 @@ impl Component for MemoryInspector {
                         }
                     });
             });
-
     }
 }
 

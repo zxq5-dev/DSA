@@ -5,6 +5,7 @@ pub mod framebuffer;
 pub mod memory;
 pub mod registers;
 pub mod serial;
+pub mod disassembler;
 
 pub trait Component {
     /// The tab label shown in the tile header.

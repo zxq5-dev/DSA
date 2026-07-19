@@ -22,6 +22,7 @@ use emulator_core::{
     memory::ram::{MemoryBank, Page},
     processor::state::SharedState
 };
+use crate::ui::components::memory::MemoryViewer;
 
 pub struct Editor {
     state: Arc<SharedState>,
@@ -39,7 +40,8 @@ pub struct Editor {
     syntax: Syntax,
 
     // output / loading
-    output: Output,
+    output: Vec<u8>,
+    viewer: MemoryViewer,
     load_offset: u32,
     offset_str: String,
 
@@ -87,7 +89,7 @@ impl Component for Editor {
                 |ui| {
                     if self.show_output {
                         egui::Panel::right("Editor Output").resizable(false).show_inside(ui, |ui| {
-                            self.output.ui(ui);
+                            self.viewer.ui(ui, self.output.as_slice(), 0);
                         });
                     }
                     self.render_editor(ui);
@@ -116,7 +118,8 @@ impl Editor {
                 .with_rows(0)
                 .with_theme(THEME)
                 .with_numlines(true),
-            output: Output::new(),
+            output: Vec::new(),
+            viewer: MemoryViewer::new(),
             unsaved: true,
             visible: false,
             load_offset: 0,
@@ -346,7 +349,7 @@ impl Editor {
                     assembler.start(());
 
                     // Or block until done
-                    *self.output.mut_data() = match assembler.output() {
+                    self.output = match assembler.output() {
                         Ok(instructions) => instructions,
                         Err(e) => {
                             self.error = Some(e.to_string());
@@ -380,7 +383,7 @@ impl Editor {
                 // }
                 Some("dsb") => {
                     if let Ok(bytes) = fs::read(path) {
-                        *self.output.mut_data() = bytes;
+                        self.output = bytes;
                     } else {
                         self.error = Some("Failed to read file".to_string());
                     }
@@ -436,7 +439,7 @@ impl Editor {
                     self.error = Some("Can't load program at invalid offset!".to_string());
                 }
 
-                let mut reader = Cursor::new(self.output.data().clone());
+                let mut reader = Cursor::new(self.output.clone());
                 let Ok(executable) = DseExecutable::read(&mut reader) else {
                     self.error = Some("Failed to read program!".to_string());
                     return
@@ -450,7 +453,6 @@ impl Editor {
                 for (i, page) in image.iter().enumerate() {
                     self.memory.write_page(i as u32 * 4096, &page);
                 }
-                self.state.goto.store(executable.entry_point(0) as isize, Ordering::Relaxed);
                 self.state.reseting.store(false, Ordering::Relaxed);
             }
 
@@ -502,194 +504,194 @@ pub const THEME: ColorTheme = ColorTheme {
     types: "B8B9D4",       // yellow1
     special: "de5252",     // blue1
 };
-
-struct Output {
-    pub data: Vec<u8>,
-
-    show_bytes: bool,
-    show_words: bool,
-    show_ascii: bool,
-    show_instruction: bool,
-    show_decimal: bool,
-}
-
-impl Output {
-    fn new() -> Self {
-        Self {
-            data: vec![],
-            show_bytes: true,
-            show_words: true,
-            show_ascii: true,
-            show_instruction: true,
-            show_decimal: true,
-        }
-    }
-
-    fn mut_data(&mut self) -> &mut Vec<u8> {
-        &mut self.data
-    }
-
-    fn data(&self) -> &Vec<u8> {
-        &self.data
-    }
-
-    fn ui(&mut self, ui: &mut Ui) {
-        // Output area with synchronized scrolling
-        egui::ScrollArea::vertical()
-            .id_salt("output_scroll")
-            .max_width(400.0)
-            .show(ui, |ui| {
-                if self.data.is_empty() {
-                    ui.label(
-                        egui::RichText::new("No output data")
-                            .font(egui::FontId::monospace(12.0))
-                            .color(egui::Color32::GRAY),
-                    );
-                    return;
-                }
-
-                ui.horizontal(|ui| {
-                    ui.toggle_value(&mut self.show_bytes, "Bytes");
-                    ui.toggle_value(&mut self.show_words, "Words");
-                    ui.toggle_value(&mut self.show_decimal, "Decimal");
-                    ui.toggle_value(&mut self.show_ascii, "Ascii");
-                    ui.toggle_value(&mut self.show_instruction, "Instructions");
-                });
-
-                ui.separator();
-
-                let mut table = TableBuilder::new(ui)
-                    .resizable(false) // makes all columns resizable at once
-                    .column(Column::initial(55.0)); // addr
-
-                if self.show_bytes {
-                    table = table.column(Column::initial(90.0));
-                }
-                if self.show_words {
-                    table = table.column(Column::initial(75.0));
-                }
-                if self.show_decimal {
-                    table = table.column(Column::initial(80.0));
-                }
-                if self.show_ascii {
-                    table = table.column(Column::initial(50.0));
-                }
-                if self.show_instruction {
-                    table = table.column(Column::initial(200.0).clip(true));
-                }
-
-                table
-                    .header(20.0, |mut header| {
-                        header.col(|ui| {
-                            ui.label("Addr");
-                        });
-                        if self.show_bytes {
-                            header.col(|ui| {
-                                ui.label("Bytes");
-                            });
-                        }
-                        if self.show_words {
-                            header.col(|ui| {
-                                ui.label("Word");
-                            });
-                        }
-                        if self.show_decimal {
-                            header.col(|ui| {
-                                ui.label("Decimal");
-                            });
-                        }
-                        if self.show_ascii {
-                            header.col(|ui| {
-                                ui.label("Ascii");
-                            });
-                        }
-                        if self.show_instruction {
-                            header.col(|ui| {
-                                ui.label("Instruction");
-                            });
-                        }
-                    })
-                    .body(|mut body| {
-                        // Process bytes in chunks of 4
-                        for (line_num, chunk) in self.data.chunks(4).enumerate() {
-                            body.row(18.0, |mut row| {
-                                let address = line_num * 4;
-                                let mut buf = [0u8; 4];
-                                buf[..chunk.len()].copy_from_slice(chunk);
-                                let value = u32::from_le_bytes(buf);
-
-                                // Address column
-                                row.col(|ui| {
-                                    ui.label(
-                                        egui::RichText::new(format!("0x{address:04X}"))
-                                            .font(egui::FontId::monospace(12.0)),
-                                    );
-                                });
-
-                                if self.show_bytes {
-                                    row.col(|ui| {
-                                        // Individual bytes column
-                                        ui.label(
-                                            egui::RichText::new(
-                                                chunk
-                                                    .iter()
-                                                    .map(|b| format!("{b:02X}"))
-                                                    .collect::<Vec<_>>()
-                                                    .join(" "),
-                                            )
-                                            .font(egui::FontId::monospace(12.0))
-                                            .color(egui::Color32::from_rgb(200, 200, 255)),
-                                        );
-                                    });
-                                }
-
-                                if self.show_words {
-                                    row.col(|ui| {
-                                        // Hex column
-                                        ui.label(
-                                            egui::RichText::new(format!("0x{value:08X}"))
-                                                .font(egui::FontId::monospace(12.0))
-                                                .color(egui::Color32::from_rgb(255, 100, 100)),
-                                        );
-                                    });
-                                }
-
-                                if self.show_decimal {
-                                    row.col(|ui| {
-                                        ui.label(
-                                            egui::RichText::new(format!("{value}"))
-                                                .font(egui::FontId::monospace(12.0))
-                                                .color(egui::Color32::from_rgb(100, 255, 100)),
-                                        );
-                                    });
-                                }
-
-                                if self.show_ascii {
-                                    let ascii = value.to_le_bytes();
-                                    row.col(|ui| {
-                                        ui.label(
-                                            egui::RichText::new(String::from_utf8_lossy(&ascii))
-                                                .font(egui::FontId::monospace(12.0))
-                                                .color(egui::Color32::from_rgb(100, 255, 255)),
-                                        );
-                                    });
-                                }
-
-                                if self.show_instruction {
-                                    row.col(|ui| {
-                                        ui.label(
-                                            egui::RichText::new(format!(
-                                                "{:?}",
-                                                Instruction(value)
-                                            ))
-                                            .font(egui::FontId::monospace(12.0))
-                                            .color(egui::Color32::from_rgb(255, 100, 255)),
-                                        );
-                                    });
-                                }
-                            })
-                        }
-                    });
-            });
-    }
-}
+//
+// struct Output {
+//     pub data: Vec<u8>,
+//
+//     show_bytes: bool,
+//     show_words: bool,
+//     show_ascii: bool,
+//     show_instruction: bool,
+//     show_decimal: bool,
+// }
+//
+// impl Output {
+//     fn new() -> Self {
+//         Self {
+//             data: vec![],
+//             show_bytes: true,
+//             show_words: true,
+//             show_ascii: true,
+//             show_instruction: true,
+//             show_decimal: true,
+//         }
+//     }
+//
+//     fn mut_data(&mut self) -> &mut Vec<u8> {
+//         &mut self.data
+//     }
+//
+//     fn data(&self) -> &Vec<u8> {
+//         &self.data
+//     }
+//
+//     fn ui(&mut self, ui: &mut Ui) {
+//         // Output area with synchronized scrolling
+//         egui::ScrollArea::vertical()
+//             .id_salt("output_scroll")
+//             .max_width(400.0)
+//             .show(ui, |ui| {
+//                 if self.data.is_empty() {
+//                     ui.label(
+//                         egui::RichText::new("No output data")
+//                             .font(egui::FontId::monospace(12.0))
+//                             .color(egui::Color32::GRAY),
+//                     );
+//                     return;
+//                 }
+//
+//                 ui.horizontal(|ui| {
+//                     ui.toggle_value(&mut self.show_bytes, "Bytes");
+//                     ui.toggle_value(&mut self.show_words, "Words");
+//                     ui.toggle_value(&mut self.show_decimal, "Decimal");
+//                     ui.toggle_value(&mut self.show_ascii, "Ascii");
+//                     ui.toggle_value(&mut self.show_instruction, "Instructions");
+//                 });
+//
+//                 ui.separator();
+//
+//                 let mut table = TableBuilder::new(ui)
+//                     .resizable(false) // makes all columns resizable at once
+//                     .column(Column::initial(55.0)); // addr
+//
+//                 if self.show_bytes {
+//                     table = table.column(Column::initial(90.0));
+//                 }
+//                 if self.show_words {
+//                     table = table.column(Column::initial(75.0));
+//                 }
+//                 if self.show_decimal {
+//                     table = table.column(Column::initial(80.0));
+//                 }
+//                 if self.show_ascii {
+//                     table = table.column(Column::initial(50.0));
+//                 }
+//                 if self.show_instruction {
+//                     table = table.column(Column::initial(200.0).clip(true));
+//                 }
+//
+//                 table
+//                     .header(20.0, |mut header| {
+//                         header.col(|ui| {
+//                             ui.label("Addr");
+//                         });
+//                         if self.show_bytes {
+//                             header.col(|ui| {
+//                                 ui.label("Bytes");
+//                             });
+//                         }
+//                         if self.show_words {
+//                             header.col(|ui| {
+//                                 ui.label("Word");
+//                             });
+//                         }
+//                         if self.show_decimal {
+//                             header.col(|ui| {
+//                                 ui.label("Decimal");
+//                             });
+//                         }
+//                         if self.show_ascii {
+//                             header.col(|ui| {
+//                                 ui.label("Ascii");
+//                             });
+//                         }
+//                         if self.show_instruction {
+//                             header.col(|ui| {
+//                                 ui.label("Instruction");
+//                             });
+//                         }
+//                     })
+//                     .body(|mut body| {
+//                         // Process bytes in chunks of 4
+//                         for (line_num, chunk) in self.data.chunks(4).enumerate() {
+//                             body.row(18.0, |mut row| {
+//                                 let address = line_num * 4;
+//                                 let mut buf = [0u8; 4];
+//                                 buf[..chunk.len()].copy_from_slice(chunk);
+//                                 let value = u32::from_le_bytes(buf);
+//
+//                                 // Address column
+//                                 row.col(|ui| {
+//                                     ui.label(
+//                                         egui::RichText::new(format!("0x{address:04X}"))
+//                                             .font(egui::FontId::monospace(12.0)),
+//                                     );
+//                                 });
+//
+//                                 if self.show_bytes {
+//                                     row.col(|ui| {
+//                                         // Individual bytes column
+//                                         ui.label(
+//                                             egui::RichText::new(
+//                                                 chunk
+//                                                     .iter()
+//                                                     .map(|b| format!("{b:02X}"))
+//                                                     .collect::<Vec<_>>()
+//                                                     .join(" "),
+//                                             )
+//                                             .font(egui::FontId::monospace(12.0))
+//                                             .color(egui::Color32::from_rgb(200, 200, 255)),
+//                                         );
+//                                     });
+//                                 }
+//
+//                                 if self.show_words {
+//                                     row.col(|ui| {
+//                                         // Hex column
+//                                         ui.label(
+//                                             egui::RichText::new(format!("0x{value:08X}"))
+//                                                 .font(egui::FontId::monospace(12.0))
+//                                                 .color(egui::Color32::from_rgb(255, 100, 100)),
+//                                         );
+//                                     });
+//                                 }
+//
+//                                 if self.show_decimal {
+//                                     row.col(|ui| {
+//                                         ui.label(
+//                                             egui::RichText::new(format!("{value}"))
+//                                                 .font(egui::FontId::monospace(12.0))
+//                                                 .color(egui::Color32::from_rgb(100, 255, 100)),
+//                                         );
+//                                     });
+//                                 }
+//
+//                                 if self.show_ascii {
+//                                     let ascii = value.to_le_bytes();
+//                                     row.col(|ui| {
+//                                         ui.label(
+//                                             egui::RichText::new(String::from_utf8_lossy(&ascii))
+//                                                 .font(egui::FontId::monospace(12.0))
+//                                                 .color(egui::Color32::from_rgb(100, 255, 255)),
+//                                         );
+//                                     });
+//                                 }
+//
+//                                 if self.show_instruction {
+//                                     row.col(|ui| {
+//                                         ui.label(
+//                                             egui::RichText::new(format!(
+//                                                 "{:?}",
+//                                                 Instruction(value)
+//                                             ))
+//                                             .font(egui::FontId::monospace(12.0))
+//                                             .color(egui::Color32::from_rgb(255, 100, 255)),
+//                                         );
+//                                     });
+//                                 }
+//                             })
+//                         }
+//                     });
+//             });
+//     }
+// }

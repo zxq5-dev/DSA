@@ -8,7 +8,7 @@ dw COL2: 0xFF00FF00   // green
 dw COL3: 0xFFFF0000   // blue
 dw COL4: 0xFF00FFFF   // yellow
 dw COL_IDX: 0
-
+ 
 // registers:
 // rg0 = x position
 // rg1 = y position

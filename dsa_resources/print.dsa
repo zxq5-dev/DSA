@@ -121,10 +121,11 @@ print_byte: func
 
     stb rg0, rg1
     addi rg1, 1
+    stw rg1, current
 
     pop rg1
     pop rg0
-    jmp _end
+    return
 
 // ------------------------------------------
 // prints the value of arg[0] to the screen in hex.

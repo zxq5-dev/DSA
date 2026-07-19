@@ -5,7 +5,7 @@ version.workspace = true
 authors.workspace = true
 
 [[bin]]
-name = "dsa-a"
+name = "dsa-d"
 path = "src/main.rs"
 
 [lib]

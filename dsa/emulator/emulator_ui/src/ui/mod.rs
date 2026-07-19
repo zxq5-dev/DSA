@@ -2,8 +2,11 @@ use eframe::NativeOptions;
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use egui::Order::Debug;
 
 mod components;
+pub mod debugger;
+
 use components::{
     controller::Controller, display::Display, editor::Editor, framebuffer::FrameBuffer, memory::MemoryInspector,
     registers::Registers, serial::Serial, Component,
@@ -13,13 +16,25 @@ use emulator_core::{
     memory::ram::MemoryBank,
     processor::state::SharedState
 };
+use crate::ui::components::disassembler::Disassembler;
+use crate::ui::debugger::DebuggerUi;
 
 pub fn run_app(state: Arc<SharedState>, mem_handle: MemoryBank) -> eframe::Result<()> {
+
+    let e = e();
+
     eframe::run_native(
         "Damn Simple Architecture",
         NativeOptions::default(),
-        Box::new(|cc| Ok(Box::new(DsaUi::new(cc, state, mem_handle)))),
+
+        // Box::new(|cc| Ok(Box::new(DsaUi::new(cc, state, mem_handle)))),
+        Box::new(|cc| Ok(Box::new(DebuggerUi::new(cc, state, mem_handle)))),
     )
+}
+
+
+fn e() -> i32 {
+    return 5
 }
 
 impl eframe::App for DsaUi {
@@ -96,6 +111,7 @@ impl DsaUi {
             Box::new(Serial::new(0x40000, state.clone(), mem_handle.clone())),
             Box::new(Editor::new(state.clone(), mem_handle.clone())),
             Box::new(MemoryInspector::new(mem_handle.clone())),
+            Box::new(Disassembler::new())
         ];
         components.iter_mut().for_each(|c| *c.visible() = false);
 
@@ -108,7 +124,7 @@ impl DsaUi {
         app
     }
 
-    fn configure_appearance(ctx: &egui::Context) {
+    pub fn configure_appearance(ctx: &egui::Context) {
         // configure appearance of UI elements
         let mut visuals = egui::Visuals::dark();
 

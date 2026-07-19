@@ -6,6 +6,9 @@ use std::{
         mpsc::{Receiver, Sender},
     },
 };
+use std::any::Any;
+use egui::{Ui, WidgetText};
+use egui_tiles::TileId;
 use emulator_core::{
     memory::{
         PhysAddr,
@@ -16,6 +19,9 @@ use emulator_core::{
         state::SharedState
     }
 };
+use crate::ui::components::registers::Registers;
+use crate::ui::debugger::Action;
+use crate::ui::debugger::panels::TilePane;
 use super::Component;
 
 /// ## SERIAL LAYOUT: (from the perspective of code inside the ui)
@@ -30,6 +36,21 @@ pub struct Serial {
     pub write_buff: String,
 
     pub visible: bool,
+}
+
+impl TilePane for Serial {
+    fn title(&self) -> WidgetText {
+        "Serial".into()
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
+        Component::ui(self, ui);
+        None
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
 }
 
 impl Serial {

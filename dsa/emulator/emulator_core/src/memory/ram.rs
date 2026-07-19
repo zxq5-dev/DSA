@@ -136,7 +136,7 @@ impl MemoryBank {
     pub fn read_byte(&self, addr: PhysAddr) -> u8 {
         unsafe { self.heap.add(addr as usize).read_volatile() }
     }
-
+    
     #[inline(always)]
     pub fn read_page(&self, addr: PhysAddr) -> &Page {
         debug_assert_eq!(addr % 4096, 0);
@@ -146,6 +146,13 @@ impl MemoryBank {
     #[inline(always)]
     pub fn write_byte(&self, addr: PhysAddr, value: u8) {
         unsafe { self.heap.add(addr as usize).write_volatile(value) }
+    }
+
+    #[inline]
+    pub fn write_bytes(&self, addr: PhysAddr, bytes: &[u8]) {
+        unsafe {
+            self.heap.add(addr as usize).copy_from(bytes.as_ptr(), bytes.len());
+        }
     }
 
     #[inline(always)]

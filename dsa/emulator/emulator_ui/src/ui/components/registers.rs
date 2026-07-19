@@ -1,13 +1,32 @@
 use std::{f32, sync::Arc};
-
+use std::any::Any;
+use egui::{Ui, WidgetText};
+use egui_tiles::TileId;
 use common::prelude::Register;
 use emulator_core::processor::state::SharedState;
-
+use crate::ui::components::memory::MemoryInspector;
+use crate::ui::debugger::Action;
+use crate::ui::debugger::panels::TilePane;
 use super::Component;
 
 pub struct Registers {
     state: Arc<SharedState>,
     visible: bool,
+}
+
+impl TilePane for Registers {
+    fn title(&self) -> WidgetText {
+        "Registers".into()
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
+        Component::ui(self, ui);
+        None
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
 }
 
 impl Registers {

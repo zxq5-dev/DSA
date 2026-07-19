@@ -1,6 +1,6 @@
 include print: "./print.dsa"
 db msg: "hello world"
-dw stack: 0x1000
+dw stack: 0x10000
 _init:
     ldw stack, bpr
     mov bpr, spr
