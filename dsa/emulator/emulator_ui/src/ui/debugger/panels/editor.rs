@@ -86,4 +86,8 @@ impl TilePane for Editor {
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any { self }
+
+    fn close_requires_confirmation(&mut self, _tile_id: TileId) -> bool {
+        true
+    }
 }

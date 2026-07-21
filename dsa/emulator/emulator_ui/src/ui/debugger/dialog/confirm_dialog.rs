@@ -1,4 +1,5 @@
 use egui::{Modal, Id, Layout, Align, RichText};
+use crate::ui::debugger::ui_helpers::PaddedWidget;
 
 pub struct ConfirmDialog<T> {
     open: bool,
@@ -46,11 +47,13 @@ impl<T> ConfirmDialog<T> {
             ui.separator();
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button(RichText::new("Confirm").strong()).clicked() {
+
+                if PaddedWidget::button("Confirm").ui(ui).clicked() {
                     result = Some(true);
                 }
+
                 ui.add_space(6.0);
-                if ui.button("Cancel").clicked() {
+                if PaddedWidget::button("Cancel").ui(ui).clicked() {
                     result = Some(false);
                 }
             });

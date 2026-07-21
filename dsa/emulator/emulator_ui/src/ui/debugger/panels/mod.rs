@@ -6,18 +6,30 @@ use std::any::Any;
 use egui::{Id, Response, Stroke, StrokeKind, Ui, Widget};
 use egui_tiles::{Behavior, Container, SimplificationOptions, TabState, Tile, TileId, Tiles, Tree, UiResponse};
 use crate::ui::debugger::Action;
+use crate::ui::debugger::Action::RequestCloseTab;
 
 /// Anything that can live inside a tab in the central tiled area.
 /// `as_any_mut` lets callers reach back into a specific pane's concrete
 /// type after it's been handed off to the tree (e.g. to write into the
 /// editor's buffer from an `Action` handler).
 pub trait TilePane: Any {
+
+    /// the title that's shown on the tab in the UI.
     fn title(&self) -> egui::WidgetText;
+
+    /// main UI function. returns an action in order to communicate with the parent UI
     fn ui(&mut self, ui: &mut egui::Ui, _tile_id: TileId) -> Option<Action>;
+
+    /// required in order to be used with a pane
     fn as_any_mut(&mut self) -> &mut dyn Any;
 
+    /// the menu options exposed by the tile. these inform the main application menu based on the current focused tile
     fn menu(&mut self, _ui: &mut egui::Ui, _tile_id: TileId) -> Option<Action> {
         None
+    }
+
+    fn close_requires_confirmation(&mut self, _tile_id: TileId) -> bool {
+        false
     }
 }
 
@@ -29,24 +41,6 @@ struct TileBehavior {
 }
 
 impl Behavior<Pane> for TileBehavior {
-    fn is_tab_closable(&self, _tiles: &Tiles<Pane>, _tile_id: TileId) -> bool {
-        true
-    }
-
-    fn on_tab_close(&mut self, tiles: &mut Tiles<Pane>, tile_id: TileId) -> bool {
-        tiles.remove(tile_id);
-        true
-    }
-
-    fn tab_bar_height(&self, _style: &egui::Style) -> f32 {
-        36.0 // taller tab row = more vertical padding around the label
-    }
-
-    fn tab_bg_color(&self, visuals: &egui::Visuals, _tiles: &egui_tiles::Tiles<Box<dyn TilePane>>, _tile_id: egui_tiles::TileId, tab_state: &egui_tiles::TabState) -> egui::Color32 {
-        visuals.widgets.inactive.bg_fill
-    }
-
-
     fn pane_ui(
         &mut self,
         ui: &mut egui::Ui,
@@ -65,10 +59,33 @@ impl Behavior<Pane> for TileBehavior {
         UiResponse::None
     }
 
-
     fn tab_title_for_pane(&mut self, pane: &Pane) -> egui::WidgetText {
         pane.title()
     }
+
+    fn is_tab_closable(&self, _tiles: &Tiles<Pane>, _tile_id: TileId) -> bool {
+        true
+    }
+
+    fn on_tab_close(&mut self, tiles: &mut Tiles<Pane>, tile_id: TileId) -> bool {
+        let Some(Tile::Pane(pane)) = tiles.get_mut(tile_id) else {
+            return false
+        };
+
+        if pane.close_requires_confirmation(tile_id) {
+            self.pending_action = Some(RequestCloseTab(tile_id));
+            return false;
+        }
+
+        tiles.remove(tile_id);
+        true
+    }
+
+
+    fn tab_bar_height(&self, _style: &egui::Style) -> f32 {
+        36.0 // taller tab row = more vertical padding around the label
+    }
+
 
     fn simplification_options(&self) -> SimplificationOptions {
         SimplificationOptions {
@@ -77,6 +94,10 @@ impl Behavior<Pane> for TileBehavior {
             all_panes_must_have_tabs: true,
             ..Default::default()
         }
+    }
+
+    fn tab_bg_color(&self, visuals: &egui::Visuals, _tiles: &Tiles<Box<dyn TilePane>>, _tile_id: TileId, tab_state: &TabState) -> egui::Color32 {
+        visuals.widgets.inactive.bg_fill
     }
 }
 
@@ -111,6 +132,9 @@ impl CentralTiles {
         self.add_dyn_tab(Box::new(pane))
     }
 
+    pub fn close_tab(&mut self, tile_id: TileId) {
+        self.tree.tiles.remove(tile_id);
+    }
 
     /// Add a new tab and make it active. Returns the `TileId` so the
     /// caller can hold onto it for later access via `pane_mut`.

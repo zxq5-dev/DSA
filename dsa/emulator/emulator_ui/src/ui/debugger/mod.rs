@@ -1,8 +1,10 @@
+use std::fmt::Debug;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use egui::{CentralPanel, Panel, Ui};
 use egui_tiles::TileId;
 use common::formats::binary_dse::DseExecutable;
 use emulator_core::memory::ram::MemoryBank;
@@ -30,10 +32,23 @@ pub mod dialog;
 pub mod panels;
 pub mod ui_helpers;
 
+trait FileFormat: Debug + Clone {
+    fn extension(&self) -> &'static str;
+}
+
+impl FileFormat for DseExecutable {
+    fn extension(&self) -> &'static str {
+        "dse"
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Action {
+    RequestCloseTab(TileId),
+    CloseTab(TileId),
     Quit,
     OpenFile(PathBuf),
+    // OpenCachedFile(Box<dyn FileFormat>),
     LoadBinary(PathBuf),
     SaveFile(PathBuf, TileId),
     RequestSaveAs(TileId),
@@ -125,12 +140,25 @@ impl DebuggerUi {
 
     pub fn perform_action(&mut self, action: Action) {
         match action {
+
+            Action::RequestCloseTab(tile_id) => {
+                self.confirm_dialog.open(
+                    "Close Tab",
+                    "Closing this tab may result in losing unsaved work",
+                    Action::CloseTab(tile_id)
+                );
+            }
+
+            Action::CloseTab(tile_id) => {
+                self.central_tiles.close_tab(tile_id);
+            }
+
             Action::Quit => std::process::exit(0),
 
             // Opens a file (usually constructed by the file dialogue)
             Action::OpenFile(path) => {
                 match path.extension().map(|s| s.to_str()).flatten() {
-                    Some("dsa") => { self.central_tiles.add_tab(Editor::new_open(&path)); },
+                    Some("dsa" | "dsc") => { self.central_tiles.add_tab(Editor::new_open(&path)); },
                     Some("dsb") => { self.central_tiles.add_tab(Disassembler::new_open(&path)); },
                     Some("md") => { self.central_tiles.add_tab(Documentation::open(&path)); },
                     Some(_) => todo!(),
@@ -160,8 +188,6 @@ impl DebuggerUi {
             }
 
             Action::SaveFile(path, tile) => {
-                println!("ACTION: saving file {} from tile {tile:?}", path.display());
-
                 if let Some(editor) = self.central_tiles.pane_mut::<Editor>(tile) {
                     if let Err(e) = std::fs::write(path, editor.get_buffer().as_bytes()) {
                         self.perform_action(Action::ShowError(e.to_string()))
@@ -173,6 +199,64 @@ impl DebuggerUi {
                 self.file_dialog.open_save(move |path| Action::SaveFile(path, tile));
             }
         };
+    }
+
+    fn toolbar(&mut self, ui: &mut Ui) {
+        egui::MenuBar::new().ui(ui, |ui| {
+
+            let save_enabled = self.central_tiles.active_tile()
+                .and_then(|id| self.central_tiles.pane_mut::<Editor>(id))
+                .is_some();
+
+            ui.set_height(30.0);
+            ui.menu_button("File", |ui| {
+
+                if ui.button("Open").clicked() {
+                    self.file_dialog.open_pick(Action::OpenFile);
+                }
+
+                if ui.button("Load Binary").clicked() {
+                    self.file_dialog.open_pick(Action::LoadBinary);
+                }
+
+                if ui.add_enabled(save_enabled, egui::Button::new("Save")).clicked() {
+                    if let Some(active) = self.central_tiles.active_tile() {
+                        if let Some(editor) = self.central_tiles.pane_mut::<Editor>(active) {
+                            match editor.filename().cloned() {
+                                Some(path) => std::fs::write(path, editor.get_buffer().as_bytes()).unwrap(),
+                                None => self.file_dialog.open_save(move |path| Action::SaveFile(path, active)),
+                            }
+                        }
+                    }
+                }
+
+                if ui.add_enabled(save_enabled, egui::Button::new("Save As")).clicked() {
+                    if let Some(active) = self.central_tiles.active_tile() {
+                        if let Some(editor) = self.central_tiles.pane_mut::<Editor>(active) {
+                            self.file_dialog.open_save(move |path| Action::SaveFile(path, active))
+                        }
+                    }
+                }
+
+                if ui.button("Exit").clicked() {
+                    self.confirm_dialog.open("Exit","Exit Application\n(you will lose unsaved work)", Action::Quit)
+                }
+            });
+
+            ui.menu_button("Tools", |ui| {
+                for PanelFactory(name, constructor) in &self.tools {
+                    if ui.button(name).clicked() {
+                        self.central_tiles.add_dyn_tab(constructor());
+                    }
+                }
+            });
+
+            ui.menu_button("Help", |ui| {
+                if ui.button("About").clicked() {
+                    self.central_tiles.add_tab(AboutScreen);
+                }
+            });
+        });
     }
 }
 
@@ -190,70 +274,23 @@ impl eframe::App for DebuggerUi {
 
         self.error_dialog.show(ui);
 
-        egui::Panel::top("toolbar").resizable(false).show(ui, |ui| {
-            egui::MenuBar::new().ui(ui, |ui| {
-
-                let save_enabled = self.central_tiles.active_tile()
-                    .and_then(|id| self.central_tiles.pane_mut::<Editor>(id))
-                    .is_some();
-
-                ui.set_height(30.0);
-                ui.menu_button("File", |ui| {
-
-                    if ui.button("Open").clicked() {
-                        self.file_dialog.open_pick(Action::OpenFile);
-                    }
-
-                    if ui.button("Load Binary").clicked() {
-                        self.file_dialog.open_pick(Action::LoadBinary);
-                    }
-
-                    if ui.add_enabled(save_enabled, egui::Button::new("Save")).clicked() {
-                        if let Some(active) = self.central_tiles.active_tile() {
-                            if let Some(editor) = self.central_tiles.pane_mut::<Editor>(active) {
-                                match editor.filename().cloned() {
-                                    Some(path) => std::fs::write(path, editor.get_buffer().as_bytes()).unwrap(),
-                                    None => self.file_dialog.open_save(move |path| Action::SaveFile(path, active)),
-                                }
-                            }
-                        }
-                    }
-
-                    if ui.add_enabled(save_enabled, egui::Button::new("Save As")).clicked() {
-                        if let Some(active) = self.central_tiles.active_tile() {
-                            if let Some(editor) = self.central_tiles.pane_mut::<Editor>(active) {
-                                self.file_dialog.open_save(move |path| Action::SaveFile(path, active))
-                            }
-                        }
-                    }
-
-                    if ui.button("Exit").clicked() {
-                        self.confirm_dialog.open("Exit","Exit Application\n(you will lose unsaved work)", Action::Quit)
-                    }
-                });
-
-                ui.menu_button("Tools", |ui| {
-                    for PanelFactory(name, constructor) in &self.tools {
-                        if ui.button(name).clicked() {
-                            self.central_tiles.add_dyn_tab(constructor());
-                        }
-                    }
-                });
-
-                ui.menu_button("Help", |ui| {
-                    if ui.button("About").clicked() {
-                        self.central_tiles.add_tab(AboutScreen);
-                    }
-                });
-            });
+        Panel::top("menu_bar").resizable(false).show(ui, |ui| {
+            self.toolbar(ui);
         });
-        egui::Panel::top("info_panel").resizable(false).show(ui, |ui| {
+
+        Panel::top("control_panel").resizable(false).show(ui, |ui| {
             self.controller.ui(ui);
         });
-        egui::Panel::left("left_panel").resizable(false).show(ui, |ui| {});
 
-        egui::Panel::right("right_panel").resizable(false).show(ui, |ui| {});
-        egui::CentralPanel::default().show(ui, |ui| {
+        Panel::left("left_panel").resizable(false).show(ui, |ui| {
+            // TODO: File Explorer!
+        });
+
+        // Panel::right("right_panel").resizable(false).show(ui, |ui| {
+        //     // TODO: not sure what to put here!
+        // });
+
+        CentralPanel::default().show(ui, |ui| {
             if let Some(action) = self.central_tiles.ui(ui) {
                 self.perform_action(action);
             }
