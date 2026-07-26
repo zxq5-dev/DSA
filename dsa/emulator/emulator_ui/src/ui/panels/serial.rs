@@ -1,28 +1,18 @@
 use std::{
     collections::VecDeque,
     sync::{
-        Arc,
-        atomic::Ordering,
         mpsc::{Receiver, Sender},
     },
 };
 use std::any::Any;
 use egui::{Ui, WidgetText};
 use egui_tiles::TileId;
-use emulator_core::{
-    memory::{
-        PhysAddr,
-        ram::MemoryBank
-    },
-    processor::{
-        interrupts::Interrupt,
-        state::SharedState
-    }
-};
-use crate::ui::components::registers::Registers;
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
-use super::Component;
+use emulator_core::{memory::{
+    PhysAddr,
+}, EmulatorHandle};
+use emulator_core::processor::Interrupt;
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
 
 /// ## SERIAL LAYOUT: (from the perspective of code inside the ui)
 /// - [base+0x00]: ser_out valid flag - set by kernel after writing a byte to serial
@@ -34,29 +24,11 @@ pub struct Serial {
     pub write_tx: Sender<u8>,
     pub read_buff: Vec<u8>,
     pub write_buff: String,
-
-    pub visible: bool,
-}
-
-impl TilePane for Serial {
-    fn title(&self) -> WidgetText {
-        "Serial".into()
-    }
-
-    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
-        Component::ui(self, ui);
-        None
-    }
-
-    fn as_any_mut(&mut self) -> &mut dyn Any {
-        self
-    }
 }
 
 impl Serial {
     fn uart_io_thread(
-        mem: MemoryBank,
-        state: Arc<SharedState>,
+        mut handle: EmulatorHandle,
         uart_base: PhysAddr,
         tx: Sender<u8>,
         rx: Receiver<u8>,
@@ -68,42 +40,41 @@ impl Serial {
                 write_buffer.push_back(byte);
             }
 
-            let ser_out_valid = mem.read_byte(uart_base + 0);
+            let ser_out_valid = handle.read_byte(uart_base + 0);
             // Kernel => ui: valid flag in byte 0, data in byte 1
             if ser_out_valid == 0x01 {
-                let ser_out = mem.read_byte(uart_base + 1);
+                let ser_out = handle.read_byte(uart_base + 1);
                 let _ = tx.send(ser_out);
-                mem.write_byte(uart_base, 0x00); // clear the whole word
+                handle.write_byte(uart_base, 0x00); // clear the whole word
             }
 
             if !write_buffer.is_empty() {
                 // Emulator => kernel: valid flag in byte 2, data in byte 3
-                let ser_in_valid = mem.read_byte(uart_base + 2);
+                let ser_in_valid = handle.read_byte(uart_base + 2);
                 if ser_in_valid == 0x00 {
                     if let Some(byte) = write_buffer.pop_front() {
-                        mem.write_byte(uart_base + 3, byte);
-                        mem.write_byte(uart_base + 2, 0x01);
+                        handle.write_byte(uart_base + 3, byte);
+                        handle.write_byte(uart_base + 2, 0x01);
                     }
                 }
 
                 std::thread::sleep(std::time::Duration::from_millis(2));
 
-                state.interrupt_queue.send(Interrupt::SerialIn).unwrap();
+                handle.interrupt(Interrupt::SerialIn).unwrap();
             }
 
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 
-    pub fn new(uart_base: PhysAddr, state: Arc<SharedState>, mem_handle: MemoryBank) -> Self {
+    pub fn new(uart_base: PhysAddr, handle: EmulatorHandle) -> Self {
         let (read_tx, read_rx) = std::sync::mpsc::channel();
         let (write_tx, write_rx) = std::sync::mpsc::channel();
         let _ = std::thread::spawn(move || {
-            Self::uart_io_thread(mem_handle, state, uart_base, read_tx, write_rx)
+            Self::uart_io_thread(handle, uart_base, read_tx, write_rx)
         });
 
         Self {
-            visible: false,
             write_tx,
             read_rx,
             read_buff: Vec::new(),
@@ -118,16 +89,11 @@ impl Serial {
     }
 }
 
-impl Component for Serial {
-    fn title(&self) -> &str {
-        "Serial"
+impl TilePane for Serial {
+    fn title(&self) -> WidgetText {
+        "Serial".into()
     }
-
-    fn visible(&mut self) -> &mut bool {
-        &mut self.visible
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui) {
+    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
         self.update();
 
         // Text field for input and a send button
@@ -145,5 +111,11 @@ impl Component for Serial {
         if ui.button("Clear").clicked() {
             self.read_buff.clear();
         }
+
+        None
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }

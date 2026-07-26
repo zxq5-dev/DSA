@@ -1,22 +1,18 @@
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
+use egui::{Key, Ui};
+use egui_code_editor::CodeEditor;
+use egui_tiles::TileId;
 use std::any::Any;
 use std::path::{Path, PathBuf};
-use egui::accesskit::Role::Code;
-use egui::{Key, Ui};
-use egui_code_editor::{CodeEditor, Syntax};
-use egui_file_dialog::FileDialog;
-use egui_tiles::TileId;
-use crate::ui::components::Component;
-use crate::ui::components::editor::{syntax, THEME};
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
+use theme::THEME;
+mod syntax;
+mod theme;
 
 pub struct Editor {
     buffer: String,
     filename: Option<PathBuf>,
-
     editor: CodeEditor,
-    dialog: FileDialog,
-    visible: bool,
 }
 
 impl Default for Editor {
@@ -25,8 +21,6 @@ impl Default for Editor {
             buffer: String::new(),
             filename: None,
             editor: CodeEditor::default().with_fontsize(12.0).with_theme(THEME).with_numlines(true),
-            dialog: FileDialog::new(),
-            visible: false,
         }
     }
 }
@@ -91,3 +85,4 @@ impl TilePane for Editor {
         true
     }
 }
+

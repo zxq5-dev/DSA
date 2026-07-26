@@ -4,17 +4,16 @@ use egui::{Ui, WidgetText};
 use egui_extras::{Column, TableBuilder};
 use egui_tiles::{Tile, TileId};
 use common::prelude::Instruction;
+use emulator_core::EmulatorHandle;
 use emulator_core::memory::ram::MemoryBank;
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
-use super::Component;
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
 
 pub struct MemoryInspector {
-    memory: MemoryBank,
+    emulator: EmulatorHandle,
 
     view_size: u32,
     view_addr: u32,
-    visible: bool,
     addr_input: String,
 
     // settings
@@ -23,14 +22,12 @@ pub struct MemoryInspector {
 
 impl MemoryInspector {
     #[must_use]
-    pub fn new(memory: MemoryBank) -> Self {
+    pub fn new(emulator: EmulatorHandle) -> Self {
         Self {
-            memory,
+            emulator,
             view_size: 1024,
             view_addr: 0,
-            visible: false,
             addr_input: String::from("0x00"),
-
             memory_viewer: MemoryViewer::new()
         }
     }
@@ -41,27 +38,8 @@ impl TilePane for MemoryInspector {
     fn title(&self) -> WidgetText {
         "Memory Inspector".into()
     }
-
     fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
-        Component::ui(self, ui);
-        None
-    }
 
-    fn as_any_mut(&mut self) -> &mut dyn Any {
-        self
-    }
-}
-
-impl Component for MemoryInspector {
-    fn title(&self) -> &'static str {
-        "Memory Inspector"
-    }
-
-    fn visible(&mut self) -> &mut bool {
-        &mut self.visible
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label("Address:");
 
@@ -96,12 +74,14 @@ impl Component for MemoryInspector {
             ui.label("(hex or decimal)");
         });
 
-        let mut window = vec![0u8; self.view_size as usize];
-        for i in 0..self.view_size {
-            window[i as usize] = self.memory.read_byte(self.view_addr + i as u32);
-        }
+        let window = self.emulator.mem_read(self.view_addr, self.view_size);
+        self.memory_viewer.ui(ui, &window, self.view_addr as usize);
+        None
+    }
 
-        self.memory_viewer.ui(ui, &window, self.view_addr as usize)
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }
 

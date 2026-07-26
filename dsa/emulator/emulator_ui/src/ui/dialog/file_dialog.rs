@@ -1,8 +1,5 @@
 use std::path::PathBuf;
-use egui::Ui;
 use egui_file_dialog::FileDialog;
-use crate::ui::debugger::Action;
-
 
 pub struct DsaFileDialog<T> {
     inner: FileDialog, // or whatever backend you're using

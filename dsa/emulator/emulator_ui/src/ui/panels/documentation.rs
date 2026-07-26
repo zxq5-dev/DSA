@@ -4,8 +4,8 @@ use std::path::Path;
 use egui::{Ui, Widget, WidgetText};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use egui_tiles::TileId;
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
 
 pub struct Documentation {
     buffer: Option<String>,

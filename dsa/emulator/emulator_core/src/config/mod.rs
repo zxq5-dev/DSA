@@ -1,8 +1,8 @@
-use serde::{Deserialize, Serialize};
 use crate::config::default::{DEFAULT_IO_MAP, DEFAULT_MEMORY_MAP};
-use crate::memory::mmu::MMU;
 use crate::memory::PhysAddr;
-use crate::processor::processor::Emulator;
+use crate::memory::mmu::MMU;
+use serde::{Deserialize, Serialize};
+use crate::processor::DsaProcessor;
 
 mod default;
 
@@ -68,7 +68,7 @@ impl MemoryMap {
         }
     }
 
-    pub fn apply(&self, cpu: &mut Emulator) {
+    pub fn apply(&self, cpu: &mut DsaProcessor) {
         for reg in &self.regions {
             if reg.identity_map_on_boot {
                 Self::identity_map(cpu.mmu_mut(), reg);

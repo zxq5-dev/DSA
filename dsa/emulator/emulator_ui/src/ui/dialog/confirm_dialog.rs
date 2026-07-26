@@ -1,5 +1,5 @@
 use egui::{Modal, Id, Layout, Align, RichText};
-use crate::ui::debugger::ui_helpers::PaddedWidget;
+use crate::ui::ui_helpers::PaddedWidget;
 
 pub struct ConfirmDialog<T> {
     open: bool,

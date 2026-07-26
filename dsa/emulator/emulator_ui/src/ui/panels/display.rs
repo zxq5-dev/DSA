@@ -1,62 +1,41 @@
 use std::any::Any;
 use egui::{Color32, FontId, Ui, Vec2, WidgetText};
 use egui_tiles::TileId;
-use emulator_core::{
-    memory::PhysAddr,
-    memory::ram::{MemoryBank, Page}
-};
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
-use super::Component;
+use emulator_core::{memory::ram::{MemoryBank, Page}, memory::PhysAddr, EmulatorHandle};
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
 
 pub struct Display {
-    width: usize,
-    height: usize,
+    width: u32,
+    height: u32,
     addr: PhysAddr,
 
-    mem: MemoryBank,
+    emulator: EmulatorHandle,
     buffer: Vec<u8>,
-    visible: bool,
 }
 
 impl Display {
-    pub fn new(width: u32, height: u32, addr: PhysAddr, mem: MemoryBank) -> Self {
+    pub fn new(width: u32, height: u32, addr: PhysAddr, emulator: EmulatorHandle) -> Self {
         Self {
-            width: width as usize,
-            height: height as usize,
+            width,
+            height,
             addr,
-            mem,
+            emulator,
             buffer: Vec::new(),
-            visible: true,
         }
     }
 
-    pub fn visible(&mut self) -> &mut bool {
-        &mut self.visible
-    }
-
     pub fn width(&self) -> usize {
-        self.width
+        self.width as usize
     }
 
     pub fn height(&self) -> usize {
-        self.height
+        self.height as usize
     }
 
-    fn internal_read(&self) -> Vec<u8> {
-        let pages = (0..((self.width * self.height).div_ceil(Page::SIZE)))
-            .map(|i| {
-                let page = self.mem.read_page(self.addr + i as u32 * 4096);
-                page.as_slice().to_owned()
-            })
-            .flatten()
-            .take((self.width * self.height) as usize)
-            .collect::<Vec<u8>>();
-        pages
-    }
 
     pub fn changed(&mut self) -> bool {
-        let temp = self.internal_read();
+        let temp = self.read();
         if temp != self.buffer {
             self.buffer = temp;
             return true;
@@ -65,7 +44,7 @@ impl Display {
     }
 
     pub fn read(&mut self) -> Vec<u8> {
-        self.internal_read()
+        self.emulator.mem_read(self.addr, self.width * self.height)
     }
 }
 
@@ -76,25 +55,6 @@ impl TilePane for Display {
     }
 
     fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
-        Component::ui(self, ui);
-        None
-    }
-
-    fn as_any_mut(&mut self) -> &mut dyn Any {
-        self
-    }
-}
-
-impl Component for Display {
-    fn title(&self) -> &str {
-        "Display"
-    }
-
-    fn visible(&mut self) -> &mut bool {
-        self.visible()
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui) {
         let display_w = self.width();
         let display_h = self.height();
         let data = self.read();
@@ -143,5 +103,10 @@ impl Component for Display {
                 Color32::WHITE,
             );
         }
+        None
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }

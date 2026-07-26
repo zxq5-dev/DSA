@@ -1,13 +1,10 @@
-use std::default::Default;
-use std::any::Any;
-use std::path::Path;
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
 use eframe::epaint::Direction;
-use egui::{Ui, Widget, WidgetText};
-use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
+use egui::{Ui, WidgetText};
 use egui_tiles::TileId;
-use emulator_core::config::{VERSION};
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
+use emulator_core::config::VERSION;
+use std::any::Any;
 
 pub struct AboutScreen;
 

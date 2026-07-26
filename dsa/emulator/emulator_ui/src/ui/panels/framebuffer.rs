@@ -1,35 +1,30 @@
 use std::any::Any;
 use egui::{Ui, Vec2, WidgetText};
 use egui_tiles::TileId;
-use emulator_core::{
-    memory::PhysAddr,
-    memory::ram::{MemoryBank, Page}
-};
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
-use super::Component;
+use emulator_core::{memory::PhysAddr, EmulatorHandle};
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
 
 pub struct FrameBuffer {
     width: usize,
     height: usize,
     addr: PhysAddr,
-    mem: MemoryBank,
-    pub buffer: Vec<u32>, // RGBA pixels
-    visible: bool,
+    emulator: EmulatorHandle,
+    pub buffer: Vec<u8>,
 
     texture: Option<egui::TextureHandle>,
 }
 
 impl FrameBuffer {
-    pub fn new(width: u32, height: u32, addr: PhysAddr, mem: MemoryBank) -> Self {
+    pub fn new(width: u32, height: u32, addr: PhysAddr, emulator: EmulatorHandle) -> Self {
+        let width = width as usize;
+        let height = height as usize;
         Self {
-            width: width as usize,
-            height: height as usize,
+            width,
+            height,
             addr,
-            mem,
-            buffer: vec![0u32; width as usize * height as usize],
-            visible: true,
-
+            emulator,
+            buffer: vec![0; width * height * 4],
             texture: None,
         }
     }
@@ -40,25 +35,10 @@ impl FrameBuffer {
     pub fn height(&self) -> usize {
         self.height
     }
-    pub fn visible(&mut self) -> &mut bool {
-        &mut self.visible
-    }
 
-    fn internal_read(&self) -> Vec<u32> {
+    fn internal_read(&mut self) -> Vec<u8> {
         let byte_size = self.width * self.height * 4;
-        let page_count = byte_size.div_ceil(Page::SIZE);
-
-        (0..page_count)
-            .map(|i| {
-                let page = self.mem.read_page(self.addr + i as u32 * 4096);
-                page.as_slice().to_owned()
-            })
-            .flatten()
-            .take(byte_size)
-            .collect::<Vec<u8>>()
-            .chunks_exact(4)
-            .map(|chunk| u32::from_le_bytes(chunk.try_into().unwrap()))
-            .collect()
+        self.emulator.mem_read(self.addr, byte_size as u32)
     }
 
     pub fn changed(&mut self) -> bool {
@@ -70,7 +50,7 @@ impl FrameBuffer {
         false
     }
 
-    pub fn read(&self) -> &[u32] {
+    pub fn read(&self) -> &[u8] {
         &self.buffer
     }
 
@@ -87,27 +67,12 @@ impl TilePane for FrameBuffer {
     fn title(&self) -> WidgetText {
         "Framebuffer".into()
     }
-
-    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
-        Component::ui(self, ui);
-        None
-    }
-
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
-}
 
-impl Component for FrameBuffer {
-    fn title(&self) -> &str {
-        "Framebuffer"
-    }
 
-    fn visible(&mut self) -> &mut bool {
-        &mut self.visible
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui) {
+    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
         let changed = self.changed();
 
         // get or create the texture
@@ -126,10 +91,10 @@ impl Component for FrameBuffer {
         if changed {
             let pixels: Vec<egui::Color32> = self
                 .buffer
+                .as_chunks::<4>().0
                 .iter()
-                .map(|&p| {
-                    let bytes = p.to_le_bytes();
-                    egui::Color32::from_rgba_premultiplied(bytes[0], bytes[1], bytes[2], bytes[3])
+                .map(|&[red, green, blue, alpha]| {
+                    egui::Color32::from_rgba_premultiplied(red, green, blue, alpha)
                 })
                 .collect();
 
@@ -153,5 +118,6 @@ impl Component for FrameBuffer {
         };
 
         ui.image(egui::load::SizedTexture::new(texture.id(), size));
+        None
     }
 }

@@ -136,7 +136,17 @@ impl MemoryBank {
     pub fn read_byte(&self, addr: PhysAddr) -> u8 {
         unsafe { self.heap.add(addr as usize).read_volatile() }
     }
-    
+
+    #[inline]
+    pub fn read_bytes(&self, addr: PhysAddr, size: usize) -> &[u8] {
+        let start = addr as usize;
+        assert!(start + size <= u32::MAX as usize, "read out of bounds");
+
+        unsafe {
+            std::slice::from_raw_parts(self.heap.add(start), size)
+        }
+    }
+
     #[inline(always)]
     pub fn read_page(&self, addr: PhysAddr) -> &Page {
         debug_assert_eq!(addr % 4096, 0);

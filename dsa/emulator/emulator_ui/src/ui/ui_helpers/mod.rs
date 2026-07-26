@@ -1,8 +1,7 @@
 use eframe::emath::Vec2;
 use egui::{Color32, Frame, Stroke};
 use egui::widget_style::{Classes, WidgetState};
-use emulator_core::processor::state::RunningState;
-
+use emulator_core::processor::RunningState;
 
 pub struct PaddedWidget {
     text: String,

@@ -1,38 +1,22 @@
-use std::{f32, sync::Arc};
+use std::f32;
 use std::any::Any;
 use egui::{Ui, WidgetText};
 use egui_tiles::TileId;
 use common::prelude::Register;
-use emulator_core::processor::state::SharedState;
-use crate::ui::components::memory::MemoryInspector;
-use crate::ui::debugger::Action;
-use crate::ui::debugger::panels::TilePane;
-use super::Component;
+use emulator_core::EmulatorHandle;
+use crate::ui::Action;
+use crate::ui::panels::TilePane;
 
 pub struct Registers {
-    state: Arc<SharedState>,
-    visible: bool,
+    state: EmulatorHandle,
 }
 
-impl TilePane for Registers {
-    fn title(&self) -> WidgetText {
-        "Registers".into()
-    }
 
-    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
-        Component::ui(self, ui);
-        None
-    }
-
-    fn as_any_mut(&mut self) -> &mut dyn Any {
-        self
-    }
-}
 
 impl Registers {
     fn section(
         &mut self,
-        ui: &mut egui::Ui,
+        ui: &mut Ui,
         registers: Vec<(Register, u32)>,
         col_pairs: usize,
         name: &str,
@@ -54,7 +38,7 @@ impl Registers {
                     for chunk in registers.chunks(col_pairs) {
                         for (reg, val) in chunk {
                             ui.label(reg.to_string());
-                            ui.label(format!("0x{:08X} ({})", val, val));
+                            ui.label(format!("0x{:08X} ({:012})", val, val));
                         }
                         for _ in chunk.len()..col_pairs {
                             ui.label("");
@@ -68,27 +52,21 @@ impl Registers {
 }
 
 impl Registers {
-    pub fn new(state: Arc<SharedState>) -> Self {
+    pub fn new(state: EmulatorHandle) -> Self {
         Self {
             state,
-            visible: false,
         }
     }
 }
 
-impl Component for Registers {
-    fn title(&self) -> &str {
-        "Registers"
+impl TilePane for Registers {
+    fn title(&self) -> WidgetText {
+        "Registers".into()
     }
+    fn ui(&mut self, ui: &mut Ui, _tile_id: TileId) -> Option<Action> {
 
-    fn visible(&mut self) -> &mut bool {
-        &mut self.visible
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui) {
         ui.set_min_width(200.0);
 
-        let state = self.state.proc.load();
         let available = ui.available_width();
         let col_pairs = match available {
             0.0..350.0 => 1,
@@ -101,7 +79,7 @@ impl Component for Registers {
         ui.vertical(|ui| {
             // ── General Purpose ──────────────────────────────────────
             let gp_registers: Vec<(Register, u32)> = (0..=15u8)
-                .map(|i| (Register::from_u8(i).unwrap(), state.registers[i as usize]))
+                .map(|i| (Register::from_u8(i).unwrap(), self.state.registers()[i as usize]))
                 .collect();
             self.section(
                 ui,
@@ -113,18 +91,18 @@ impl Component for Registers {
 
             // ── Stack ─────────────────────────────────────────────────
             let stack_registers = vec![
-                (Register::Spr, state.registers[Register::Spr as usize]),
-                (Register::Bpr, state.registers[Register::Bpr as usize]),
+                (Register::Spr, self.state.get_register(Register::Spr)),
+                (Register::Bpr, self.state.get_register(Register::Bpr)),
             ];
             self.section(ui, stack_registers, col_pairs, "Stack Registers");
             ui.separator();
 
             // ── Special Purpose ───────────────────────────────────────
             let special_registers = vec![
-                (Register::Acc, state.registers[Register::Acc as usize]),
-                (Register::Ret, state.registers[Register::Ret as usize]),
-                (Register::Idr, state.registers[Register::Idr as usize]),
-                (Register::Mmr, state.registers[Register::Mmr as usize]),
+                (Register::Acc, self.state.get_register(Register::Acc)),
+                (Register::Ret, self.state.get_register(Register::Ret)),
+                (Register::Idr, self.state.get_register(Register::Idr)),
+                (Register::Mmr, self.state.get_register(Register::Mmr)),
             ];
             self.section(
                 ui,
@@ -136,11 +114,16 @@ impl Component for Registers {
 
             // ── System ────────────────────────────────────────────────
             let system_registers = vec![
-                (Register::Pcx, state.registers[Register::Pcx as usize]),
-                (Register::Sts, state.registers[Register::Sts as usize]),
-                (Register::Cir, state.registers[Register::Cir as usize]),
+                (Register::Pcx, self.state.get_register(Register::Pcx)),
+                (Register::Sts, self.state.get_register(Register::Sts)),
+                (Register::Cir, self.state.get_register(Register::Cir)),
             ];
             self.section(ui, system_registers, col_pairs, "System Registers");
         });
+        None
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }

@@ -1,7 +1,6 @@
 use std::collections::BTreeSet;
 
 use egui_code_editor::{Patch, Syntax};
-
 pub fn dsa() -> Syntax {
     Syntax {
         word_start: BTreeSet::new(),
