@@ -16,7 +16,7 @@ fn main() {
     let args = Args::parse();
 
     let mut engine = Assembler::new(PathBuf::from(args.input_path));
-    engine.start(());
+    engine.start();
     let result = engine.output().expect("assembler failed.");
 
     if let Err(e) = fs::write(args.output_path, result) {

@@ -1,21 +1,5 @@
-use std::fmt::Debug;
-use std::fs::File;
-use std::io::BufReader;
-use std::path::PathBuf;
-use std::time::Duration;
-use eframe::NativeOptions;
-use egui::{CentralPanel, Panel, Ui};
-use egui_tiles::TileId;
-use common::formats::binary_dse::DseExecutable;
-use dialog::confirm_dialog::ConfirmDialog;
-use panels::documentation::Documentation;
-use panels::editor::Editor;
-use dialog::file_dialog::DsaFileDialog;
-use emulator_core::{EmulatorController};
-use panels::PanelFactory;
 use crate::ui::controller::Controller;
 use crate::ui::dialog::error_dialog::ErrorDialog;
-use crate::ui::panels::{CentralTiles, TilePane};
 use crate::ui::panels::about::AboutScreen;
 use crate::ui::panels::disassembler::BinaryViewer;
 use crate::ui::panels::display::Display;
@@ -23,11 +7,30 @@ use crate::ui::panels::framebuffer::FrameBuffer;
 use crate::ui::panels::memory::MemoryInspector;
 use crate::ui::panels::registers::Registers;
 use crate::ui::panels::serial::Serial;
+use crate::ui::panels::{CentralTiles, TilePane};
+use common::formats::binary_dse::DseExecutable;
+use common::process::TraceableProcess;
+use dialog::confirm_dialog::ConfirmDialog;
+use dialog::file_dialog::DsaFileDialog;
+use eframe::NativeOptions;
+use egui::{CentralPanel, Panel, Ui};
+use egui_tiles::TileId;
+use emulator_core::EmulatorController;
+use panels::PanelFactory;
+use panels::documentation::Documentation;
+use panels::editor::Editor;
+use process_manager::{ProcessManager, ProcessSpawner};
+use std::fmt::Debug;
+use std::fs::File;
+use std::io::BufReader;
+use std::path::PathBuf;
+use std::time::Duration;
 
 mod dialog;
 mod panels;
 mod ui_helpers;
 mod controller;
+pub mod process_manager;
 
 pub fn run_app(mut controller: EmulatorController) -> eframe::Result<()> {
     // initialise emulator
@@ -56,8 +59,8 @@ pub enum DataSource {
     Data(Vec<u8>),
 }
 
-#[derive(Debug, Clone)]
 pub enum Action {
+    None,
     RequestCloseTab(TileId),
     CloseTab(TileId),
     Quit,
@@ -67,6 +70,7 @@ pub enum Action {
     SaveFile(PathBuf, TileId),
     RequestSaveAs(TileId),
     ShowError(String),
+    SpawnProcess(ProcessSpawner)
 }
 
 
@@ -80,6 +84,8 @@ pub struct DamnSimpleUI {
     error_dialog: ErrorDialog,
 
     tools: Vec<PanelFactory>,
+
+    process_manager: ProcessManager
 }
 
 
@@ -92,6 +98,10 @@ impl eframe::App for DamnSimpleUI {
         }
 
         if let Some(action) = self.file_dialog.show(ui) {
+            self.perform_action(action);
+        }
+
+        while let Some(action) = self.process_manager.get_action() {
             self.perform_action(action);
         }
 
@@ -109,8 +119,8 @@ impl eframe::App for DamnSimpleUI {
             // TODO: File Explorer!
         });
 
-        Panel::bottom("bottom_panel").resizable(false).show(ui, |ui| {
-            // self.process_manager.ui(ui);
+        Panel::bottom("bottom_panel").resizable(true).show(ui, |ui| {
+            self.process_manager.ui(ui);
         });
 
         CentralPanel::default().show(ui, |ui| {
@@ -174,12 +184,15 @@ impl DamnSimpleUI {
                 })
             ],
             emulator,
+            process_manager: ProcessManager::new()
         }
     }
 
     pub fn perform_action(&mut self, action: Action) {
         match action {
+            Action::None => {},
 
+            Action::SpawnProcess(spawner) => spawner(&mut self.process_manager),
             Action::RequestCloseTab(tile_id) => {
                 self.confirm_dialog.open(
                     "Close Tab",

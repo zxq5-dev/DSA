@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use common::formats::binary_dse::{DseExecutable, SymbolEntry};
 use common::prelude::Instruction;
+use common::process::{ProcessAgent, TraceableProcess};
 use crate::assembler::resolver2::{resolve_address, resolve_dependencies, resolve_symbols, split_sections, SectionId};
 
 // Module declarations
@@ -31,8 +32,6 @@ pub mod parser;
 // pub mod resolver;
 pub mod resolver2;
 
-
-
 // Re-exports
 pub use self::{
     codegen::codegen,
@@ -43,11 +42,21 @@ pub use self::{
     // resolver::{create_sections, resolve_dependencies, resolve_symbols},
 };
 
+#[derive(Debug)]
 pub struct Assembler {
     src_path: PathBuf,
     result_tx: mpsc::Sender<Result<Vec<u8>, AssembleError>>,
     result_rx: Option<mpsc::Receiver<Result<Vec<u8>, AssembleError>>>,
     is_running: bool,
+}
+
+impl TraceableProcess for Assembler {
+    type Output = DseExecutable;
+    type Error = AssembleError;
+
+    fn run(mut self: Box<Self>, ctx: ProcessAgent) -> Result<Self::Output, Self::Error> {
+        assemble(&self.src_path)
+    }
 }
 
 impl Assembler {
@@ -63,7 +72,7 @@ impl Assembler {
     }
 
     /// Start the compilation process in a separate thread
-    pub fn start(&mut self, args: ()) {
+    pub fn start(&mut self) {
         if self.is_running {
             return;
         }
@@ -142,8 +151,6 @@ impl Assembler {
         }
     }
 }
-
-impl Assembler {}
 
 // fn assemble(src: &Path) -> Result<Vec<Instruction>, AssembleError> {
 //     let mut modules = HashSet::new();
@@ -331,6 +338,8 @@ pub enum AssembleError {
     /// Contains the nth element missing from the instruction.
     MissingArgument(u8),
 }
+
+impl std::error::Error for AssembleError {}
 
 impl fmt::Display for AssembleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

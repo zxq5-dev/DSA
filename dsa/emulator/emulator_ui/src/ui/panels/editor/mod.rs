@@ -1,11 +1,18 @@
 use crate::ui::Action;
 use crate::ui::panels::TilePane;
+use common::process::{ProcessAgent, TraceableProcess};
 use egui::{Key, Ui};
 use egui_code_editor::CodeEditor;
 use egui_tiles::TileId;
 use std::any::Any;
+use std::io::Error;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
+use assembler::prelude::Assembler;
 use theme::THEME;
+use crate::ui::DataSource::Data;
+
 mod syntax;
 mod theme;
 
@@ -56,27 +63,54 @@ impl TilePane for Editor {
 
     fn ui(&mut self, ui: &mut Ui, tile_id: TileId) -> Option<Action> {
 
-        egui::Panel::top("panel").show(ui, |ui| {
+        let response = egui::Panel::top("panel").show(ui, |ui| {
+            let mut action = None;
+
             if let Some(filename) = self.filename.as_ref() {
                 ui.label(filename.display().to_string());
             } else {
                 ui.label("New File*");
             }
+
+            if ui.button("Build").clicked() {
+
+                let Some(filename) = self.filename.clone() else {
+                    println!("error!");
+                    return None;
+                };
+
+                action = Some(Action::SpawnProcess(Box::new(move |pm| {
+                    pm.spawn(
+                        Assembler::new(filename),
+                        move |result| {
+                            return if let Ok(bin) = result {
+                                Action::LoadBinary(Data(bin.to_memory_image()))
+                            } else {
+                                Action::None
+                            }
+                        }
+                    );
+                })));
+            };
+
+            action
         });
 
-        let mut action = None;
+        if let Some(action) = response.inner {
+            return Some(action);
+        }
 
         self.editor.show(ui, &mut self.buffer, &syntax::dsa());
 
         if ui.input(|i| i.key_pressed(Key::S) && i.modifiers.ctrl) {
-            if let Some(filename) = self.filename.clone() {
-                action = Some(Action::SaveFile(filename, tile_id));
+            return if let Some(filename) = self.filename.clone() {
+                Some(Action::SaveFile(filename, tile_id))
             } else {
-                action = Some(Action::RequestSaveAs(tile_id));
+                Some(Action::RequestSaveAs(tile_id))
             }
         };
 
-        action
+        None
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any { self }
@@ -85,4 +119,21 @@ impl TilePane for Editor {
         true
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
