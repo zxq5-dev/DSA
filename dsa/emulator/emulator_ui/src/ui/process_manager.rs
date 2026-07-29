@@ -44,6 +44,7 @@ pub struct ProcessManager {
 
     handles: Vec<ProcessHandle>,
     terminated_actions: VecDeque<Action>,
+    active_tab: Option<usize>,
 }
 
 impl ProcessManager {
@@ -66,26 +67,91 @@ impl ProcessManager {
         self.handles.push(handle);
     }
 
-    pub fn ui(&mut self, ui: &mut Ui) {
+    fn drain_logs(&mut self) {
         for handle in &mut self.handles {
-            let is_finished = handle.join_handle
-                .as_ref()
-                .is_some_and(|jh| jh.is_finished());
+            while let Ok(line) = handle.rx.try_recv() {
+                handle.logs.push(line);
+            }
+        }
+    }
 
+    /// Checks for finished processes and queues their resulting Actions.
+    fn poll_finished(&mut self) {
+        for handle in &mut self.handles {
+            let is_finished = handle.join_handle.as_ref().is_some_and(|jh| jh.is_finished());
             if is_finished {
                 if let Some(jh) = handle.join_handle.take() {
-                    println!("finished! {}", handle.name);
                     if let Ok(action) = jh.join() {
                         self.terminated_actions.push_back(action);
                     }
                 }
             }
         }
+    }
 
+    pub fn ui(&mut self, ui: &mut egui::Ui) {
+        self.drain_logs();
+        self.poll_finished();
+
+        if self.handles.is_empty() {
+            ui.centered_and_justified(|ui| {
+                ui.weak("No processes running.");
+            });
+            return;
+        }
+
+        // keep active_tab pointing at something valid
+        if !self.active_tab.map_or(false, |id| self.handles.iter().any(|h| h.id == id)) {
+            self.active_tab = self.handles.first().map(|h| h.id);
+        }
+
+        // --- tab bar ---
         ui.horizontal(|ui| {
-            for h in &self.handles {
-                ui.label(&h.name);
-            };
+            for handle in &self.handles {
+                let selected = self.active_tab == Some(handle.id);
+                let running = handle.join_handle.is_some();
+
+                let label = if running {
+                    format!("● {}", handle.name)
+                } else {
+                    format!("○ {}", handle.name)
+                };
+
+                if ui.selectable_label(selected, label).clicked() {
+                    self.active_tab = Some(handle.id);
+                }
+            }
         });
+
+        ui.separator();
+
+        // --- close button for the active tab ---
+        if let Some(active_id) = self.active_tab {
+            ui.horizontal(|ui| {
+                if let Some(handle) = self.handles.iter().find(|h| h.id == active_id) {
+                    ui.label(egui::RichText::new(&handle.name).strong());
+                }
+
+                if ui.small_button("✕ Close").clicked() {
+                    self.handles.retain(|h| h.id != active_id);
+                    self.active_tab = self.handles.first().map(|h| h.id);
+                }
+            });
+
+            ui.separator();
+
+            // --- log view for the active tab ---
+            if let Some(handle) = self.handles.iter().find(|h| h.id == active_id) {
+                egui::ScrollArea::vertical()
+                    .id_salt(("process_log", active_id))
+                    .stick_to_bottom(true)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        for line in &handle.logs {
+                            ui.monospace(line);
+                        }
+                    });
+            }
+        }
     }
 }

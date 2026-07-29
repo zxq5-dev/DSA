@@ -32,6 +32,10 @@ impl DsaImplementation for Emulator {
         self.core.boot()
     }
 
+    fn reset(&mut self) {
+        self.core.reset();
+    }
+
     fn run(&mut self) -> Result<(), DsaError> {
         // wait for UI to initialise.
         if self.shared_state.paused.load(Ordering::Relaxed) {
@@ -88,9 +92,8 @@ impl DsaImplementation for Emulator {
             }
 
             // Check if the previous instruction caused a fault.
-            if let Some(fault) = self.pending_fault {
+            if let Some(fault) = self.pending_fault.take() {
                 println!("WARN fault: {:?}", fault);
-                self.pending_fault = None;
                 self.core.interrupt(fault);
             }
 
@@ -216,11 +219,10 @@ impl Emulator {
             }
 
             // Responsibility: reset when requested by the UI
-            if self.shared_state.reseting.load(Ordering::Relaxed) == true {
-                self.core.internal_state.registers = [0; Register::COUNT as usize];
-                self.core.internal_state.clock = 0;
+            if self.shared_state.resetting.load(Ordering::Relaxed) == true {
+                self.reset();
 
-                while self.shared_state.reseting.load(Ordering::Relaxed) == true {
+                while self.shared_state.resetting.load(Ordering::Relaxed) == true {
                     thread::sleep(Duration::from_millis(100));
                 }
             }

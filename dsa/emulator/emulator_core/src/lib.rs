@@ -30,6 +30,8 @@ pub trait DsaImplementation: Send {
     /// integration testing.
     fn boot(&mut self) -> Result<(), DsaError>;
 
+    fn reset(&mut self);
+
     /// main run method. the main-loop of the program execution
     fn run(&mut self) -> Result<(), DsaError>;
 
@@ -99,9 +101,10 @@ impl EmulatorHandle {
     }
 
     pub fn reset(&mut self) {
-        self.state.reseting.store(true, Ordering::Relaxed);
+        self.state.resetting.store(true, Ordering::Relaxed);
         self.memory.clear();
-        self.state.reseting.store(false, Ordering::Relaxed);
+        self.state.proc.store(Arc::new(Default::default()));
+        self.state.resetting.store(false, Ordering::Relaxed);
     }
 
     pub fn get_register(&self, rg: Register) -> u32 {

@@ -50,15 +50,6 @@ pub struct Assembler {
     is_running: bool,
 }
 
-impl TraceableProcess for Assembler {
-    type Output = DseExecutable;
-    type Error = AssembleError;
-
-    fn run(mut self: Box<Self>, ctx: ProcessAgent) -> Result<Self::Output, Self::Error> {
-        assemble(&self.src_path)
-    }
-}
-
 impl Assembler {
     #[must_use]
     pub fn new(src_path: impl Into<PathBuf>) -> Self {
@@ -70,137 +61,37 @@ impl Assembler {
             is_running: false,
         }
     }
+}
 
-    /// Start the compilation process in a separate thread
-    pub fn start(&mut self) {
-        if self.is_running {
-            return;
-        }
+impl TraceableProcess for Assembler {
+    type Output = DseExecutable;
+    type Error = AssembleError;
 
-        let src = self.src_path.clone();
-        let tx = self.result_tx.clone();
-
-        thread::spawn(move || match assemble(&src) {
-            Ok(exe) => {
-                let mut buffer = Cursor::new(Vec::new());
-                match exe.write(&mut buffer) {
-                    Ok(()) => {
-                        tx.send(Ok(buffer.into_inner()))
-                            .expect("Failed to send compilation result from worker thread");
-                    }
-                    Err(e) => {
-                        tx.send(Err(AssembleError::Generic))
-                            .expect("...");
-                    }
-                }
-            }
-            Err(err) => { /* unchanged */ }
-        });
-
-        self.is_running = true;
-    }
-
-    /// Polls the result channel to check if a compilation result is ready.
-    ///
-    /// This method attempts a non-blocking read (`try_recv`) from the result receiver.
-    /// It returns `Some(Ok(Vec<u8>))` if the compilation successfully finished and
-    /// the binary output is available, or `None` if no result was received yet.
-    ///
-    /// If it receives an error via `mpsc::TryRecvError::Disconnected`, it indicates that
-    /// the worker thread terminated unexpectedly, returning a specific error string.
-    pub fn poll(&mut self) -> Option<Result<Vec<u8>, String>> {
-        if !self.is_running {
-            return None;
-        }
-
-        match self
-            .result_rx
-            .as_ref()
-            .expect("result_rx should be Some while compilation is running")
-            .try_recv()
-        {
-            Ok(result) => {
-                self.is_running = false;
-                Some(result.map_err(|e| e.to_string()))
-            }
-            Err(mpsc::TryRecvError::Empty) => None,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.is_running = false;
-                Some(Err(String::from(
-                    "Compilation terminated before a result was returned",
-                )))
-            }
-        }
-    }
-
-    /// Block until compilation is complete and return the result
-    pub fn output(&mut self) -> Result<Vec<u8>, String> {
-        if let Ok(result) = self
-            .result_rx
-            .take()
-            .expect("result_rx should be Some while waiting for compilation result")
-            .recv()
-        {
-            self.is_running = false;
-            result.map_err(|e| e.to_string())
-        } else {
-            self.is_running = false;
-            Err(String::from(
-                "Compilation terminated before a result was returned",
-            ))
-        }
+    fn run(mut self: Box<Self>, ctx: ProcessAgent) -> Result<Self::Output, Self::Error> {
+        assemble(&self.src_path, &ctx)
     }
 }
 
-// fn assemble(src: &Path) -> Result<Vec<Instruction>, AssembleError> {
-//     let mut modules = HashSet::new();
-//     let mut program = Program::new();
-//
-//     let hash = quick_hash(src);
-//
-//     if modules.contains(&hash) {
-//         return Ok(vec![]);
-//     }
-//
-//     prepare_dependency(src, &mut modules, &mut program)?;
-//
-//     let mut nodes = program.nodes.clone();
-//
-//     println!("PRE LINK");
-//     for node in &nodes {
-//         println!("{:?}", node);
-//     }
-//
-//     create_sections(&mut nodes)?;
-//     resolve_symbols(&mut nodes)?;
-//
-//     println!("Generating assembly output...");
-//
-//     let instructions = codegen(nodes)?;
-//
-//     println!("Compilation Successful");
-//     Ok(instructions)
-// }
-
-fn assemble(src: &Path) -> Result<DseExecutable, AssembleError> {
+fn assemble(src: &Path, ctx: &ProcessAgent) -> Result<DseExecutable, AssembleError> {
     let mut modules = HashSet::new();
     let mut program = Program::new();
 
-    prepare_dependency(src, &mut modules, &mut program)?;
+    prepare_dependency(src, &mut modules, &mut program, &ctx)?;
 
     let nodes = program.nodes.clone();
 
-    println!("PRE LINK");
-    for node in &nodes {
-        println!("{:?}", node);
-    }
+    // for node in &nodes {
+    //     ctx.log(format!("{:?}", node));
+    // }
 
     let (data_nodes, mut text_nodes) = split_sections(nodes);
     let symbol_table = resolve_symbols(&data_nodes, &mut text_nodes)?;
     let text_len = text_nodes.len() as u32;
 
-    println!("Generating assembly output...");
-    let instructions = codegen(text_nodes)?;
+    ctx.log("Generating assembly output...");
+
+    // println!("Generating assembly output...");
+    let instructions = codegen(text_nodes, ctx)?;
     let text: Vec<u32> = instructions
         .iter()
         .map(|i| i.0).collect();
@@ -237,7 +128,7 @@ fn assemble(src: &Path) -> Result<DseExecutable, AssembleError> {
             module: Module::Resolved(0),
         }))?;
 
-    println!("Compilation Successful");
+    ctx.log("Compilation Successful");
 
     Ok(DseExecutable::new(
         symbols.as_slice(),
@@ -264,6 +155,7 @@ fn prepare_dependency(
     path: &Path,
     modules: &mut HashSet<u64>,
     program: &mut Program,
+    ctx: &ProcessAgent,
 ) -> Result<(), AssembleError> {
     let filename = path
         .file_name()
@@ -271,21 +163,21 @@ fn prepare_dependency(
         .expect("Failed to get file name from path");
 
     if let Ok(path) = path.canonicalize() {
-        println!("{:20} {:20} [{}]", "Building", filename, path.display());
+        ctx.log(format!("{:20} {:20} [{}]", "Building", filename, path.display()));
     }
 
     let src =
         fs::read_to_string(path).map_err(|_| AssembleError::InvalidFile(path.to_path_buf()))?;
     let file_hash = quick_hash(path);
 
-    println!("{:20} {:20}", "Tokenising", filename);
+    ctx.log(format!("{:20} {:20}", "Tokenising", filename));
     let tokens = lexer::lexer(src, file_hash)?;
     // let tokens = Lexer::new(src, file_hash).run()?;
 
-    println!("{:20} {:20}", "Parsing", filename);
+    ctx.log(format!("{:20} {:20}", "Parsing", filename));
     let parsed = Parser::parse_nodes(tokens)?;
 
-    println!("{:20} {:20}", "Resolving Deps", filename);
+    ctx.log(format!("{:20} {:20}", "Resolving Deps", filename));
     // Get the parent directory of the source file to use as the base directory
     let base_dir = path
         .parent()
@@ -295,32 +187,28 @@ fn prepare_dependency(
 
     let deps = Parser::get_dependencies(&nodes, path)?;
 
-    println!("{:20} {:20}", "Expanding Pseudo-ops", filename);
+    ctx.log(format!("{:20} {:20}", "Expanding Pseudo-ops", filename));
 
     // add a section instruction
     nodes.insert(
         0,
         node!(None, Opcode::Segment, Token::Immediate(file_hash as u32)),
     );
-
-    // for n in &nodes {
-    //     println!("{n}");
-    // }
-
+    
     program.add_module(nodes);
 
     for dep in deps {
-        println!(
+        ctx.log(format!(
             "{:20} {:20}",
             "Including",
             dep.file_name()
                 .and_then(|f| f.to_str())
                 .expect("Dependency path has no file name or is not valid UTF-8")
-        );
+        ));
 
         let dep_hash = quick_hash(&dep);
         if modules.insert(dep_hash) {
-            prepare_dependency(dep.as_path(), modules, program)?;
+            prepare_dependency(dep.as_path(), modules, program, &ctx)?;
         }
     }
 

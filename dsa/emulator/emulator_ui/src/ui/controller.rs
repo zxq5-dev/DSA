@@ -32,13 +32,13 @@ impl Controller {
                     let padding = Vec2::new(14.0, 8.0);
 
                     match status {
-                        RunningState::Paused | RunningState::Halted | RunningState::Breakpoint(_) => {
+                        RunningState::Paused  | RunningState::Breakpoint(_) => {
                             if PaddedWidget::button("▶ Run").color(Color32::GREEN).ui(ui).clicked() {
                                 self.emulator.resume()
                             }
                         },
 
-                        RunningState::Running => {
+                        RunningState::Running | RunningState::Halted => {
                             if PaddedWidget::button("⏸ Pause").color(Color32::YELLOW).ui(ui).clicked() {
                                 self.emulator.pause()
                             }
@@ -50,6 +50,8 @@ impl Controller {
                             });
                         }
                     }
+
+                    status.clone().ui(ui, padding);
 
                     if PaddedWidget::button("⟳ Reset All").color(Color32::YELLOW).ui(ui).clicked() {
                         self.emulator.reset();
@@ -78,9 +80,6 @@ impl Controller {
                     //         1
                     //     }
                     // }
-
-
-                    status.clone().ui(ui, padding);
 
                     ui.separator();
 

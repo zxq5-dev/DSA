@@ -1,22 +1,18 @@
 use common::prelude::*;
-
+use common::process::ProcessAgent;
 use crate::assembler::Token;
 use crate::assembler::model::{Node, Opcode};
 use crate::{assembler::AssembleError, expect_token};
 
-fn log(message: &str) {
-    println!("\x1b[32mINFO:\x1b[0m {message}");
-}
-
-pub fn codegen(nodes: Vec<Node>) -> Result<Vec<Instruction>, AssembleError> {
+pub fn codegen(nodes: Vec<Node>, ctx: &ProcessAgent) -> Result<Vec<Instruction>, AssembleError> {
     let mut instructions = vec![];
 
     for node in nodes {
-        println!("{:?}", node);
+        ctx.log(format!("{}", node));
         instructions.push(build_instruction(&node)?);
     }
 
-    log("Assembly Successful ✅");
+    ctx.log("Assembly Successful ✅");
 
     Ok(instructions)
 }

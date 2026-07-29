@@ -28,6 +28,18 @@ pub struct DsaProcessor {
 }
 
 impl DsaProcessor {
+
+    pub fn reset(&mut self) {
+        self.internal_state = ProcessorSnapshot::default();
+        self.mmu = MMU::new();
+
+        // deallocates the old memory
+        self.mainstore.clear();
+        self.mmio_region = None;
+        self.memory_map = None;
+        self.__mmap_configured = false;
+    }
+
     pub fn new() -> Self {
         Self {
             internal_state: ProcessorSnapshot::default(),
