@@ -8,21 +8,21 @@ use super::interrupts::Interrupt;
 pub struct SharedState {
     pub proc: ArcSwap<ProcessorSnapshot>,
 
-    pub resetting: AtomicBool,
-    pub paused: AtomicBool,
-    pub update_req: AtomicBool,
+    pub reset_requested: AtomicBool,
+    pub pause_requested: AtomicBool,
+    pub update_requested: AtomicBool,
     pub interrupt_queue: mpsc::Sender<Interrupt>,
 }
 
 impl SharedState {
     pub fn new(sender: mpsc::Sender<Interrupt>) -> Self {
         Self {
-            resetting: AtomicBool::new(false),
+            reset_requested: AtomicBool::new(false),
             proc: ArcSwap::new(Arc::new(ProcessorSnapshot::default())),
 
-            paused: AtomicBool::new(true),
+            pause_requested: AtomicBool::new(true),
             interrupt_queue: sender,
-            update_req: AtomicBool::new(false),
+            update_requested: AtomicBool::new(false),
         }
     }
 }

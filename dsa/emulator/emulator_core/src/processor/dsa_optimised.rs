@@ -38,7 +38,7 @@ impl DsaImplementation for Emulator {
 
     fn run(&mut self) -> Result<(), DsaError> {
         // wait for UI to initialise.
-        if self.shared_state.paused.load(Ordering::Relaxed) {
+        if self.shared_state.pause_requested.load(Ordering::Relaxed) {
             self.run_state_paused(Running)
         }
 
@@ -57,14 +57,17 @@ impl DsaImplementation for Emulator {
                 // Responsibility: keep the UI thread up to date periodically
                 // Update UI thread (roughly every 512k cycles targeting 60 UPS)
                 if unlikely(self.core.internal_state.clock & 0x7FFFF == 0) {
-                    if self.shared_state.update_req.load(Ordering::Relaxed) {
+                    if self.shared_state.update_requested.load(Ordering::Relaxed) {
                         self.core.internal_state.time = self.time.elapsed();
                         self.share_state();
+
+                        // Acknowledge update completed
+                        self.shared_state.update_requested.store(false, Ordering::Relaxed);
                     }
                 }
 
                 // Transition: Paused
-                if unlikely(self.shared_state.paused.load(Ordering::Relaxed)) {
+                if unlikely(self.shared_state.pause_requested.load(Ordering::Relaxed)) {
                     self.run_state_paused(Running);
                 }
 
@@ -79,35 +82,29 @@ impl DsaImplementation for Emulator {
             // Responsibility: run fetch-decode-execute cycle.
             let pc = self.core.reg(Register::Pcx);
             let instruction = self.core.mem_read_word(pc);
+            //
+            // if cfg!(debug_assertions) {
+            //     println!(
+            //         "Clock: {} Executing {:?} PCX: {}, reg: {:?}",
+            //         self.core.internal_state.clock,
+            //         Instruction(instruction),
+            //         pc,
+            //         self.core.internal_state.registers
+            //     );
+            //     thread::sleep(Duration::from_micros(10));
+            // }
 
-            if cfg!(debug_assertions) {
-                println!(
-                    "Clock: {} Executing {:?} PCX: {}, reg: {:?}",
-                    self.core.internal_state.clock,
-                    Instruction(instruction),
-                    pc,
-                    self.core.internal_state.registers
-                );
-                thread::sleep(Duration::from_micros(10));
-            }
-
-            // Check if the previous instruction caused a fault.
-            if let Some(fault) = self.pending_fault.take() {
-                println!("WARN fault: {:?}", fault);
-                self.core.interrupt(fault);
-            }
-
-            self.core.mut_reg(Register::Pcx).add_assign(4);
+            *self.core.mut_reg(Register::Pcx) = self.core.reg(Register::Pcx).wrapping_add(4);
 
             match self.core.execute(Instruction(instruction)) {
                 ExecutionResult::Continue => {},
                 ExecutionResult::Halt => self.run_state_halted(Running),
-
                 ExecutionResult::Interrupt(interrupt) => {
                     if cfg!(debug_assertions) {
                         println!("Interrupt: {:?}", interrupt);
                         println!("Interrupt while at address {:04X}", self.core.reg(Register::Pcx));
                     }
+
                     self.core.interrupt(interrupt);
 
                     if cfg!(debug_assertions) {
@@ -189,13 +186,16 @@ impl Emulator {
             }
 
             // Transition: pause signal received
-            if self.shared_state.paused.load(Ordering::Relaxed) {
+            if self.shared_state.pause_requested.load(Ordering::Relaxed) {
                 self.run_state_paused(Halted);
             }
 
             // Responsibility: update UI when requested
-            if self.shared_state.update_req.load(Ordering::Relaxed) == true {
+            if self.shared_state.update_requested.load(Ordering::Relaxed) == true {
                 self.share_state();
+
+                // Acknowledge update completed
+                self.shared_state.update_requested.store(false, Ordering::Relaxed);
             }
         }
 
@@ -214,21 +214,21 @@ impl Emulator {
 
         loop {
             // Responsibility: update UI when requested
-            if self.shared_state.update_req.load(Ordering::Relaxed) == true {
+            if self.shared_state.update_requested.load(Ordering::Relaxed) == true {
                 self.share_state();
+
+                // Acknowledge update completed
+                self.shared_state.update_requested.store(false, Ordering::Relaxed);
             }
 
             // Responsibility: reset when requested by the UI
-            if self.shared_state.resetting.load(Ordering::Relaxed) == true {
+            if self.shared_state.reset_requested.load(Ordering::Relaxed) == true {
                 self.reset();
-
-                while self.shared_state.resetting.load(Ordering::Relaxed) == true {
-                    thread::sleep(Duration::from_millis(100));
-                }
+                self.shared_state.reset_requested.store(false, Ordering::Relaxed);
             }
 
             // Transition: run signal received
-            if self.shared_state.paused.load(Ordering::Relaxed) == false {
+            if self.shared_state.pause_requested.load(Ordering::Relaxed) == false {
                 break;
             }
         }

@@ -40,27 +40,37 @@ impl Serial {
                 write_buffer.push_back(byte);
             }
 
-            let ser_out_valid = handle.read_byte(uart_base + 0);
             // Kernel => ui: valid flag in byte 0, data in byte 1
+            let ser_out_valid = handle.read_byte(uart_base + 0);
             if ser_out_valid == 0x01 {
                 let ser_out = handle.read_byte(uart_base + 1);
                 let _ = tx.send(ser_out);
-                handle.write_byte(uart_base, 0x00); // clear the whole word
+
+                unsafe {
+                    handle.write_byte(uart_base, 0x00); // clear the whole word
+                }
             }
 
+
+            // Emulator => kernel: valid flag in byte 2, data in byte 3
             if !write_buffer.is_empty() {
-                // Emulator => kernel: valid flag in byte 2, data in byte 3
                 let ser_in_valid = handle.read_byte(uart_base + 2);
                 if ser_in_valid == 0x00 {
                     if let Some(byte) = write_buffer.pop_front() {
-                        handle.write_byte(uart_base + 3, byte);
-                        handle.write_byte(uart_base + 2, 0x01);
+
+                        unsafe {
+                            handle.write_byte(uart_base + 3, byte);
+                            handle.write_byte(uart_base + 2, 0x01);
+                        }
+
+                        // Presumably emulator thread has shut down by this point.
+                        if handle.interrupt(Interrupt::SerialIn).is_err() {
+                            return;
+                        }
                     }
                 }
 
                 std::thread::sleep(std::time::Duration::from_millis(2));
-
-                handle.interrupt(Interrupt::SerialIn).unwrap();
             }
 
             std::thread::sleep(std::time::Duration::from_millis(1));
@@ -101,7 +111,7 @@ impl TilePane for Serial {
         if ui.button("Send").clicked() {
             self.write_buff.push(0 as char);
             for byte in self.write_buff.bytes() {
-                self.write_tx.send(byte).unwrap();
+                let _ = self.write_tx.send(byte);
             }
             self.write_buff.clear();
         }

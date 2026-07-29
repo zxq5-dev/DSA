@@ -68,7 +68,7 @@ impl EmulatorHandle {
         self.memory.read_byte(addr)
     }
 
-    pub fn write_byte(&mut self, addr: PhysAddr, val: u8) {
+    pub unsafe fn write_byte(&mut self, addr: PhysAddr, val: u8) {
         self.memory.write_byte(addr, val);
     }
 
@@ -76,35 +76,62 @@ impl EmulatorHandle {
         self.memory.read_bytes(addr, size as usize).to_vec()
     }
 
-    pub fn mem_write(&mut self, addr: PhysAddr, data: &[u8]) {
+    pub unsafe fn mem_write(&mut self, addr: PhysAddr, data: &[u8]) {
         self.memory.write_bytes(addr, data);
     }
+
 
     pub fn interrupt(&mut self, code: Interrupt) -> Result<(), DsaError> {
         self.state.interrupt_queue.send(code)
             .map_err(|_| DsaError::CommunicationError("interrupt failed".into()) )
     }
 
-    pub fn request_update(&mut self) {
-        self.state.update_req.store(true, Ordering::Relaxed);
-    }
-
     pub fn status(&self) -> RunningState {
         self.state.proc.load().running.clone()
     }
-
-    pub fn pause(&mut self) {
-        self.state.paused.store(true, Ordering::Relaxed);
+    pub fn clock(&self) -> usize {
+        self.state.proc.load().clock
     }
-    pub fn resume(&mut self) {
-        self.state.paused.store(false, Ordering::Relaxed);
+    pub fn time(&self) -> Duration {
+        self.state.proc.load().time
     }
 
+
+    /// Request that the emulator backend provide an updated copy of its current internal state to `state.proc`
+    pub fn request_update(&mut self) {
+        self.state.update_requested.store(true, Ordering::Relaxed);
+    }
+
+    /// Request that the emulator backend pauses it's current execution
+    /// no-op if in the `Paused` state
+    pub fn request_pause(&mut self) {
+        self.state.pause_requested.store(true, Ordering::Relaxed);
+    }
+
+    pub fn when_paused(&mut self, f: impl FnOnce(&mut Self)) {
+        self.request_pause();
+
+        while self.state.proc.load().running != RunningState::Paused {
+            continue;
+        }
+
+        f(self);
+    }
+
+    /// Request that the emulator backend resumes it's current execution
+    /// no-op if not in the `Paused` state
+    pub fn request_resume(&mut self) {
+        self.state.pause_requested.store(false, Ordering::Relaxed);
+    }
+
+    /// Request that the emulator backend performs a full reset, clearing all memory, registers and other internal state.
     pub fn reset(&mut self) {
-        self.state.resetting.store(true, Ordering::Relaxed);
-        self.memory.clear();
-        self.state.proc.store(Arc::new(Default::default()));
-        self.state.resetting.store(false, Ordering::Relaxed);
+        self.state.reset_requested.store(true, Ordering::Relaxed);
+
+        // wait until the reset is completed - this should be extremely quick.
+        while self.state.reset_requested.load(Ordering::Relaxed) {
+            continue;
+        }
     }
 
     pub fn get_register(&self, rg: Register) -> u32 {
@@ -113,14 +140,6 @@ impl EmulatorHandle {
 
     pub fn registers(&self) -> [u32; Register::COUNT as usize] {
         self.state.proc.load().registers.clone()
-    }
-
-    pub fn clock(&self) -> usize {
-        self.state.proc.load().clock
-    }
-
-    pub fn time(&self) -> Duration {
-        self.state.proc.load().time
     }
 }
 

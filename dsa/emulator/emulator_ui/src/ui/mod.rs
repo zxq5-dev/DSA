@@ -223,7 +223,9 @@ impl DamnSimpleUI {
             }
 
             Action::LoadBinary(DataSource::Data(exe)) => {
-                self.emulator.get_handle().mem_write(0, &exe);
+                self.emulator.get_handle().when_paused(|emu| unsafe {
+                    emu.mem_write(0, &exe);
+                });
             }
 
             Action::LoadBinary(DataSource::File(path)) => {
@@ -239,7 +241,10 @@ impl DamnSimpleUI {
                         return;
                     };
 
-                    self.emulator.get_handle().mem_write(0, &binary.to_memory_image())
+                    self.emulator.get_handle().when_paused(|emu| unsafe {
+                        emu.reset();
+                        emu.mem_write(0, &binary.to_memory_image());
+                    });
                 }
             }
 

@@ -34,13 +34,13 @@ impl Controller {
                     match status {
                         RunningState::Paused  | RunningState::Breakpoint(_) => {
                             if PaddedWidget::button("▶ Run").color(Color32::GREEN).ui(ui).clicked() {
-                                self.emulator.resume()
+                                self.emulator.request_resume()
                             }
                         },
 
                         RunningState::Running | RunningState::Halted => {
                             if PaddedWidget::button("⏸ Pause").color(Color32::YELLOW).ui(ui).clicked() {
-                                self.emulator.pause()
+                                self.emulator.request_pause()
                             }
                         }
 
@@ -54,7 +54,7 @@ impl Controller {
                     status.clone().ui(ui, padding);
 
                     if PaddedWidget::button("⟳ Reset All").color(Color32::YELLOW).ui(ui).clicked() {
-                        self.emulator.reset();
+                        self.emulator.when_paused(|emu| emu.reset());
                     }
 
                     // Step
