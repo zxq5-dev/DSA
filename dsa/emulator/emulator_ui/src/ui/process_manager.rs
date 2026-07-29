@@ -4,6 +4,8 @@ use egui::Ui;
 use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
+use crate::ui::ui_helpers::{close_button, painted_tab};
+use crate::ui::ui_helpers::text::strip_ansi;
 
 pub type ProcessSpawner = Box<dyn FnOnce(&mut ProcessManager) + Send>;
 
@@ -62,15 +64,15 @@ impl ProcessManager {
         self.terminated_actions.pop_front()
     }
 
-    pub fn spawn<P: TraceableProcess>(&mut self, process: P, on_complete: impl FnOnce(Result<P::Output, P::Error>) -> Action + Send + 'static) {
-        let handle = ProcessHandle::spawn(self.new_id(), "process", process, on_complete);
+    pub fn spawn<P: TraceableProcess>(&mut self, name: impl Into<String>, process: P, on_complete: impl FnOnce(Result<P::Output, P::Error>) -> Action + Send + 'static) {
+        let handle = ProcessHandle::spawn(self.new_id(), name, process, on_complete);
         self.handles.push(handle);
     }
 
     fn drain_logs(&mut self) {
         for handle in &mut self.handles {
             while let Ok(line) = handle.rx.try_recv() {
-                handle.logs.push(line);
+                handle.logs.push(strip_ansi(&line));
             }
         }
     }
@@ -105,41 +107,33 @@ impl ProcessManager {
             self.active_tab = self.handles.first().map(|h| h.id);
         }
 
-        // --- tab bar ---
+
+        let mut to_close = None;
+
         ui.horizontal(|ui| {
             for handle in &self.handles {
                 let selected = self.active_tab == Some(handle.id);
-                let running = handle.join_handle.is_some();
+                let tab_id = ui.auto_id_with(("process_tab", handle.id));
+                let tab = painted_tab(ui, tab_id, handle.name.clone(), selected, true, false);
 
-                let label = if running {
-                    format!("● {}", handle.name)
-                } else {
-                    format!("○ {}", handle.name)
-                };
-
-                if ui.selectable_label(selected, label).clicked() {
+                if tab.response.clicked() {
                     self.active_tab = Some(handle.id);
+                }
+
+                if tab.close_clicked {
+                    to_close = Some(handle.id);
                 }
             }
         });
 
-        ui.separator();
+        if let Some(id) = to_close {
+            self.handles.retain(|h| h.id != id);
+            if self.active_tab == Some(id) {
+                self.active_tab = self.handles.first().map(|h| h.id);
+            }
+        }
 
-        // --- close button for the active tab ---
         if let Some(active_id) = self.active_tab {
-            ui.horizontal(|ui| {
-                if let Some(handle) = self.handles.iter().find(|h| h.id == active_id) {
-                    ui.label(egui::RichText::new(&handle.name).strong());
-                }
-
-                if ui.small_button("✕ Close").clicked() {
-                    self.handles.retain(|h| h.id != active_id);
-                    self.active_tab = self.handles.first().map(|h| h.id);
-                }
-            });
-
-            ui.separator();
-
             // --- log view for the active tab ---
             if let Some(handle) = self.handles.iter().find(|h| h.id == active_id) {
                 egui::ScrollArea::vertical()

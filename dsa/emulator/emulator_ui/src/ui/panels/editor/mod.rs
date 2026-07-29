@@ -81,6 +81,7 @@ impl TilePane for Editor {
 
                 action = Some(Action::SpawnProcess(Box::new(move |pm| {
                     pm.spawn(
+                        "Assembler",
                         Assembler::new(filename),
                         move |result| {
                             return if let Ok(bin) = result {

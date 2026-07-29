@@ -9,9 +9,12 @@ pub mod registers;
 pub mod serial;
 
 use std::any::Any;
+use eframe::epaint::Color32;
+use egui::{Id, Response, Sense, TextStyle, Ui, WidgetInfo, WidgetType};
 use egui_tiles::{Behavior, Container, SimplificationOptions, TabState, Tile, TileId, Tiles, Tree, UiResponse};
 use crate::ui::Action;
 use crate::ui::Action::RequestCloseTab;
+use crate::ui::ui_helpers::{close_button_at, PaddedWidget, painted_tab};
 
 /// Anything that can live inside a tab in the central tiled area.
 /// `as_any_mut` lets callers reach back into a specific pane's concrete
@@ -64,6 +67,26 @@ impl Behavior<Pane> for TileBehavior {
         UiResponse::None
     }
 
+    fn tab_ui(
+        &mut self,
+        tiles: &mut Tiles<Pane>,
+        ui: &mut Ui,
+        id: Id,
+        tile_id: TileId,
+        state: &TabState,
+    ) -> Response {
+        let title = self.tab_title_for_tile(tiles, tile_id);
+        let draggable = self.is_tile_draggable(tiles, tile_id);
+
+        let tab = painted_tab(ui, id, title, state.active, state.closable, draggable);
+
+        if tab.close_clicked && self.on_tab_close(tiles, tile_id) {
+            tiles.remove(tile_id);
+        }
+
+        self.on_tab_button(tiles, tile_id, tab.response)
+    }
+
     fn tab_title_for_pane(&mut self, pane: &Pane) -> egui::WidgetText {
         pane.title()
     }
@@ -85,7 +108,6 @@ impl Behavior<Pane> for TileBehavior {
         tiles.remove(tile_id);
         true
     }
-
 
     fn tab_bar_height(&self, _style: &egui::Style) -> f32 {
         36.0 // taller tab row = more vertical padding around the label

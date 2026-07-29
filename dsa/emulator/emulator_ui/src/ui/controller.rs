@@ -51,9 +51,9 @@ impl Controller {
                         }
                     }
 
-                    status.clone().ui(ui, padding);
+                    if PaddedWidget::indicator(status).ui(ui).clicked() {}
 
-                    if PaddedWidget::button("⟳ Reset All").color(Color32::YELLOW).ui(ui).clicked() {
+                    if PaddedWidget::button("⟳ Reset All").color(Color32::ORANGE).ui(ui).clicked() {
                         self.emulator.when_paused(|emu| emu.reset());
                     }
 
