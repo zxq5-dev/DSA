@@ -1,17 +1,21 @@
 use crate::ui::Action;
 use crate::ui::panels::TilePane;
 use common::process::{ProcessAgent, TraceableProcess};
-use egui::{Key, Ui};
-use egui_code_editor::CodeEditor;
+use egui::{Color32, Key, Ui, Widget};
+use egui_code_editor::{CodeEditor, Completer, Syntax};
 use egui_tiles::TileId;
 use std::any::Any;
+use std::fs::File;
 use std::io::Error;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 use assembler::prelude::Assembler;
+use common::formats::binary_dse::DseExecutable;
 use theme::THEME;
 use crate::ui::DataSource::Data;
+use crate::ui::panels::editor::syntax::SyntaxFrom;
+use crate::ui::ui_helpers::PaddedWidget;
 
 mod syntax;
 mod theme;
@@ -20,6 +24,8 @@ pub struct Editor {
     buffer: String,
     filename: Option<PathBuf>,
     editor: CodeEditor,
+    syntax: Syntax,
+    completer: Completer,
 }
 
 impl Default for Editor {
@@ -28,15 +34,22 @@ impl Default for Editor {
             buffer: String::new(),
             filename: None,
             editor: CodeEditor::default().with_fontsize(12.0).with_theme(THEME).with_numlines(true),
+            syntax: Syntax::default(),
+            completer: Completer::default().with_auto_indent().with_user_words(),
         }
     }
 }
 
 impl Editor {
     pub fn new_open(path: &Path) -> Self {
+        let syntax = Syntax::from_file(path).unwrap_or(syntax::dsa());
         Self {
             buffer: std::fs::read_to_string(path).unwrap(),
             filename: Some(path.to_path_buf()),
+            syntax: syntax.clone(),
+            completer: Completer::new_with_syntax(&syntax)
+                .with_auto_indent()
+                .with_user_words(),
             ..Default::default()
         }
     }
@@ -52,6 +65,21 @@ impl Editor {
     pub fn get_buffer(&mut self) -> &mut String {
         &mut self.buffer
     }
+
+    pub fn build_cmd(&self, filename: PathBuf, on_complete: impl FnOnce(DseExecutable) -> Action + Send + 'static) -> Action {
+        Action::SpawnProcess(Box::new(move |pm| {
+            let builder = Assembler::new(filename);
+            pm.spawn(
+                builder.label(),
+                builder,
+                move |result| match result {
+                    Ok(bin) => on_complete(bin),
+                    Err(e) => Action::ShowError(e.to_string()),
+
+                }
+            );
+        }))
+    }
 }
 
 impl TilePane for Editor {
@@ -62,56 +90,62 @@ impl TilePane for Editor {
     }
 
     fn ui(&mut self, ui: &mut Ui, tile_id: TileId) -> Option<Action> {
+        let mut action = Action::None;
 
-        let response = egui::Panel::top("panel").show(ui, |ui| {
-            let mut action = None;
+        egui::Panel::top("panel").show(ui, |ui| {
+            ui.horizontal(|ui| {
 
-            if let Some(filename) = self.filename.as_ref() {
-                ui.label(filename.display().to_string());
-            } else {
-                ui.label("New File*");
-            }
+                if PaddedWidget::button("Build & Load").ui(ui).clicked() {
+                    let Some(filename) = self.filename.clone() else {
+                        action = Action::ShowError("Error - no filename set".to_string());
+                        return;
+                    };
 
-            if ui.button("Build").clicked() {
-
-                let Some(filename) = self.filename.clone() else {
-                    println!("error!");
-                    return None;
-                };
-
-                action = Some(Action::SpawnProcess(Box::new(move |pm| {
-                    pm.spawn(
-                        "Assembler",
-                        Assembler::new(filename),
-                        move |result| {
-                            return if let Ok(bin) = result {
-                                Action::LoadBinary(Data(bin.to_memory_image()))
-                            } else {
-                                Action::None
-                            }
+                    action = self.build_cmd(
+                        filename, |res| {
+                            Action::LoadBinary(Data(res.to_memory_image()))
                         }
                     );
-                })));
-            };
+                }
 
-            action
+                if PaddedWidget::button("Build").ui(ui).clicked() {
+                    let Some(filename) = self.filename.clone() else {
+                        action = Action::ShowError("Error - no filename set".to_string());
+                        return;
+                    };
+
+                    action = self.build_cmd(
+                        filename.clone(), move |res| {
+                            let filename = filename.with_extension("dsb");
+                            let mut writer = File::create(&filename).unwrap();
+                            res.write(&mut writer).unwrap();
+                            Action::OpenFile(filename)
+                        }
+                    );
+                }
+
+
+
+                PaddedWidget::label(
+                    self.filename
+                        .as_ref()
+                        .map(|f| f.display().to_string())
+                        .unwrap_or_else(|| String::from("New File"))
+                ).color(Color32::DARK_GRAY).ui(ui);
+            });
         });
 
-        if let Some(action) = response.inner {
-            return Some(action);
-        }
-
-        self.editor.show(ui, &mut self.buffer, &syntax::dsa());
+        self.editor.show_with_completer(ui, &mut self.buffer, &self.syntax, &mut self.completer);
 
         if ui.input(|i| i.key_pressed(Key::S) && i.modifiers.ctrl) {
-            return if let Some(filename) = self.filename.clone() {
-                Some(Action::SaveFile(filename, tile_id))
+            action = if let Some(filename) = self.filename.clone() {
+                Action::SaveFile(filename, tile_id)
             } else {
-                Some(Action::RequestSaveAs(tile_id))
+                Action::RequestSaveAs(tile_id)
             }
         };
 
-        None
+        Some(action)
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any { self }

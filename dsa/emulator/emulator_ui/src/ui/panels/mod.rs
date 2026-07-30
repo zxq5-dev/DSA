@@ -9,8 +9,8 @@ pub mod registers;
 pub mod serial;
 
 use std::any::Any;
-use eframe::epaint::Color32;
-use egui::{Id, Response, Sense, TextStyle, Ui, WidgetInfo, WidgetType};
+use eframe::epaint::{Color32, CornerRadius};
+use egui::{Id, Response, Sense, Stroke, TextStyle, Ui, WidgetInfo, WidgetType};
 use egui_tiles::{Behavior, Container, SimplificationOptions, TabState, Tile, TileId, Tiles, Tree, UiResponse};
 use crate::ui::Action;
 use crate::ui::Action::RequestCloseTab;
@@ -56,8 +56,9 @@ impl Behavior<Pane> for TileBehavior {
         pane: &mut Box<dyn TilePane>,
     ) -> UiResponse {
         egui::Frame::new()
+            .corner_radius(CornerRadius::same(4))
             .inner_margin(egui::Margin::same(10))
-            .stroke(ui.visuals().widgets.active.bg_stroke)
+            .stroke(Stroke::new(2.0, Color32::DARK_GRAY))
             .show(ui, |ui| {
                 if let Some(action) = pane.ui(ui, tile_id) {
                     self.pending_action = Some(action);
@@ -65,26 +66,6 @@ impl Behavior<Pane> for TileBehavior {
             });
 
         UiResponse::None
-    }
-
-    fn tab_ui(
-        &mut self,
-        tiles: &mut Tiles<Pane>,
-        ui: &mut Ui,
-        id: Id,
-        tile_id: TileId,
-        state: &TabState,
-    ) -> Response {
-        let title = self.tab_title_for_tile(tiles, tile_id);
-        let draggable = self.is_tile_draggable(tiles, tile_id);
-
-        let tab = painted_tab(ui, id, title, state.active, state.closable, draggable);
-
-        if tab.close_clicked && self.on_tab_close(tiles, tile_id) {
-            tiles.remove(tile_id);
-        }
-
-        self.on_tab_button(tiles, tile_id, tab.response)
     }
 
     fn tab_title_for_pane(&mut self, pane: &Pane) -> egui::WidgetText {
@@ -107,6 +88,26 @@ impl Behavior<Pane> for TileBehavior {
 
         tiles.remove(tile_id);
         true
+    }
+
+    fn tab_ui(
+        &mut self,
+        tiles: &mut Tiles<Pane>,
+        ui: &mut Ui,
+        id: Id,
+        tile_id: TileId,
+        state: &TabState,
+    ) -> Response {
+        let title = self.tab_title_for_tile(tiles, tile_id);
+        let draggable = self.is_tile_draggable(tiles, tile_id);
+
+        let tab = painted_tab(ui, id, title, state.active, state.closable, draggable);
+
+        if tab.close_clicked && self.on_tab_close(tiles, tile_id) {
+            tiles.remove(tile_id);
+        }
+
+        self.on_tab_button(tiles, tile_id, tab.response)
     }
 
     fn tab_bar_height(&self, _style: &egui::Style) -> f32 {

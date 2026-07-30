@@ -85,6 +85,7 @@ pub struct DamnSimpleUI {
 
     tools: Vec<PanelFactory>,
 
+    show_process_manager: bool,
     process_manager: ProcessManager
 }
 
@@ -119,7 +120,7 @@ impl eframe::App for DamnSimpleUI {
             // TODO: File Explorer!
         });
 
-        Panel::bottom("bottom_panel").resizable(true).show(ui, |ui| {
+        Panel::bottom("bottom_panel").resizable(true).show_collapsible(ui, &mut self.show_process_manager,|ui| {
             self.process_manager.ui(ui);
         });
 
@@ -184,6 +185,7 @@ impl DamnSimpleUI {
                 })
             ],
             emulator,
+            show_process_manager: true,
             process_manager: ProcessManager::new()
         }
     }

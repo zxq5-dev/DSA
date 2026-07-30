@@ -1,6 +1,21 @@
 use std::collections::BTreeSet;
-
+use std::path::{Path, PathBuf};
 use egui_code_editor::{Patch, Syntax};
+
+pub trait SyntaxFrom {
+    fn from_file(f: &Path) -> Option<Syntax>;
+}
+
+impl SyntaxFrom for Syntax {
+    fn from_file(f: &Path) -> Option<Syntax> {
+        match f.extension()?.to_str()? {
+            "dsa" => Some(dsa()),
+            "dsc" => Some(dsc()),
+            _ => None,
+        }
+    }
+}
+
 pub fn dsa() -> Syntax {
     Syntax {
         word_start: BTreeSet::new(),

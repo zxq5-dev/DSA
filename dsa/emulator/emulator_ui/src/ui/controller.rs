@@ -28,30 +28,26 @@ impl Controller {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
 
+                    use RunningState::*;
                     let status = self.emulator.status();
-                    let padding = Vec2::new(14.0, 8.0);
 
                     match status {
-                        RunningState::Paused  | RunningState::Breakpoint(_) => {
+                        Paused | Breakpoint(_) =>
                             if PaddedWidget::button("▶ Run").color(Color32::GREEN).ui(ui).clicked() {
                                 self.emulator.request_resume()
                             }
-                        },
-
-                        RunningState::Running | RunningState::Halted => {
+                        Running | Halted =>
                             if PaddedWidget::button("⏸ Pause").color(Color32::YELLOW).ui(ui).clicked() {
                                 self.emulator.request_pause()
                             }
-                        }
-
-                        RunningState::Shutdown => {
+                        Shutdown => {
                             ui.add_enabled_ui(false, |ui| {
                                 PaddedWidget::button("▶ Run").color(Color32::GREEN).ui(ui);
                             });
                         }
                     }
 
-                    if PaddedWidget::indicator(status).ui(ui).clicked() {}
+                    PaddedWidget::indicator(status).ui(ui);
 
                     if PaddedWidget::button("⟳ Reset All").color(Color32::ORANGE).ui(ui).clicked() {
                         self.emulator.when_paused(|emu| emu.reset());
@@ -83,19 +79,16 @@ impl Controller {
 
                     ui.separator();
 
-                    let pcx = self.emulator.get_register(Register::Pcx);
                     let clock = self.emulator.clock();
-                    let time = self.emulator.time().as_micros();
-
-                    let mips = if time != 0 {
-                        clock as u128 / time
-                    } else {
-                        0
-                    };
-
                     PaddedWidget::label(format!("Clock: {clock}")).ui(ui);
+
+                    let pcx = self.emulator.get_register(Register::Pcx);
                     PaddedWidget::label( format!("Pcx: 0x{pcx:08X}")).ui(ui);
+
+                    let time = self.emulator.time().as_micros();
                     PaddedWidget::label( format!("Elapsed: {} micros", time)).ui(ui);
+
+                    let mips = (clock as u128).checked_div(time).unwrap_or(0);
                     PaddedWidget::label(format!("Freq: {}MHz", mips)).ui(ui);
                 });
             });
