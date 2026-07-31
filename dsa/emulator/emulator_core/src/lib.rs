@@ -15,6 +15,7 @@ use crate::processor::{Interrupt, RunningState, SharedState};
 pub mod processor;
 pub mod memory;
 pub mod config;
+pub mod devices;
 
 #[derive(Debug)]
 pub enum DsaError {
@@ -41,7 +42,7 @@ pub trait DsaImplementation: Send {
     /// IO mapping also
     fn apply_io_mapping(&mut self, map: IoMap);
 
-    /// List all memory devices
+    /// List all memory io_devices
     /// returns a copy of the IOmap (cannot be a reference since across-threads)
     fn get_io_map(&self) -> IoMap;
 
@@ -64,7 +65,7 @@ pub struct EmulatorHandle {
 
 impl EmulatorHandle {
 
-    pub fn read_byte(&mut self, addr: PhysAddr) -> u8 {
+    pub fn read_byte(&self, addr: PhysAddr) -> u8 {
         self.memory.read_byte(addr)
     }
 
@@ -72,7 +73,7 @@ impl EmulatorHandle {
         self.memory.write_byte(addr, val);
     }
 
-    pub fn mem_read(&mut self, addr: PhysAddr, size: u32) -> Vec<u8> {
+    pub fn mem_read(&self, addr: PhysAddr, size: u32) -> Vec<u8> {
         self.memory.read_bytes(addr, size as usize).to_vec()
     }
 

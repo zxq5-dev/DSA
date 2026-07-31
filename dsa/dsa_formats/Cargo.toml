@@ -1,0 +1,9 @@
+[package]
+name = "dsa_formats"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+
+[dependencies]
+binrw = "0.15.2"
+common = { path = "../common" }

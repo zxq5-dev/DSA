@@ -2,7 +2,7 @@ use std::{fs, path::PathBuf};
 
 use clap::Parser;
 
-use emulator_core::config::{IoMap, IoMapping, MemoryMap};
+use emulator_core::config::{IoMap, MemoryMap};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]

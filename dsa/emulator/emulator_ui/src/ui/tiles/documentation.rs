@@ -1,11 +1,11 @@
-use std::default::Default;
-use std::any::Any;
-use std::path::Path;
-use egui::{Ui, Widget, WidgetText};
+use crate::state::Action;
+use crate::ui::tiles::TilePane;
+use egui::{Ui, WidgetText};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use egui_tiles::TileId;
-use crate::ui::Action;
-use crate::ui::panels::TilePane;
+use std::any::Any;
+use std::default::Default;
+use std::path::Path;
 
 pub struct Documentation {
     buffer: Option<String>,

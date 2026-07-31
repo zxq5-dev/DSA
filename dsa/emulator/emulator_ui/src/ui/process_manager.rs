@@ -1,11 +1,10 @@
-use crate::ui::Action;
+use crate::state::Action;
+use crate::ui::ui_helpers::text::strip_ansi;
+use crate::ui::ui_helpers::painted_tab;
 use common::process::{ProcessAgent, TraceableProcess};
-use egui::Ui;
 use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
-use crate::ui::ui_helpers::{close_button, painted_tab};
-use crate::ui::ui_helpers::text::strip_ansi;
 
 pub type ProcessSpawner = Box<dyn FnOnce(&mut ProcessManager) + Send>;
 

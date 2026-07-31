@@ -1,10 +1,9 @@
-
 use std::fs::File;
 use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
-use binrw::{binrw, BinRead, binwrite, NullString, BinReaderExt, BinWriterExt, BinWrite};
+use binrw::{binrw, BinRead, BinReaderExt, BinWriterExt, BinWrite};
 use std::fmt;
-use crate::prelude::Instruction;
+use common::isa::instructions::Instruction;
 
 #[binrw]
 #[brw(magic = b"DSAX", little)]
@@ -48,11 +47,6 @@ pub struct DseExecutable {
 }
 
 impl DseExecutable {
-    pub fn load(path: PathBuf) -> binrw::BinResult<Self> {
-        let mut file = File::open(path).map_err(|e| binrw::Error::Io(e))?;
-        Self::read(&mut file)
-    }
-
     pub fn read<R: Read + Seek>(reader: &mut R) -> binrw::BinResult<Self> {
         let header = DseHeader::read(reader)?;
 
@@ -76,13 +70,7 @@ impl DseExecutable {
 
         Ok(DseExecutable { header, symbols, string_table, data, text })
     }
-
-    pub fn save(&self, path: PathBuf) -> binrw::BinResult<()> {
-        let mut file = File::create(path)
-            .map_err(|e| binrw::Error::Io(e))?;
-        self.write(&mut file)
-    }
-
+    
     pub fn write<W: Write + Seek>(&self, writer: &mut W) -> binrw::BinResult<()> {
         self.header.write(writer)?;
 

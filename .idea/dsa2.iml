@@ -14,6 +14,7 @@
       <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_client/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_common/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_server/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/dsa/dsa_formats/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/.idea/caches" />
       <excludeFolder url="file://$MODULE_DIR$/doc/.obsidian" />
       <excludeFolder url="file://$MODULE_DIR$/target" />

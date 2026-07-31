@@ -1,6 +1,6 @@
 use crate::memory::{FaultInfo, PhysAddr, VirtAddr, tlb::TLB};
 
-pub struct MMU {
+pub(crate) struct MMU {
     buffer: TLB,
     enable_paging: bool,
 

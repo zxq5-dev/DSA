@@ -1,11 +1,11 @@
-use std::f32;
-use std::any::Any;
+use crate::state::Action;
+use crate::ui::tiles::TilePane;
+use common::prelude::Register;
 use egui::{Ui, WidgetText};
 use egui_tiles::TileId;
-use common::prelude::Register;
 use emulator_core::EmulatorHandle;
-use crate::ui::Action;
-use crate::ui::panels::TilePane;
+use std::any::Any;
+use std::f32;
 
 pub struct Registers {
     state: EmulatorHandle,

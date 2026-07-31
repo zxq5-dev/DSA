@@ -13,9 +13,9 @@ name = "assembler"
 path = "src/lib.rs"
 
 [dependencies]
-binrw = "0.15.1"
 clap = { version = "4.6.0", features = ["derive"] }
 common = { path = "../common" }
+dsa_formats = { path = "../dsa_formats" }
 
 num_cpus = "1.17.0"
 strum = { version = "0.28.0", features = ["derive"] }

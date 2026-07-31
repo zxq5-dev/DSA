@@ -1,5 +1,3 @@
-use crate::ui::ui_helpers::StatusIndicator;
-use eframe::emath::Vec2;
 use eframe::epaint::Color32;
 use common::prelude::Register;
 use emulator_core::EmulatorHandle;
@@ -8,14 +6,12 @@ use crate::ui::ui_helpers::PaddedWidget;
 
 pub struct Controller {
     emulator: EmulatorHandle,
-    visible: bool,
 }
 
 impl Controller {
     pub fn new(state: EmulatorHandle) -> Self {
         Self {
             emulator: state,
-            visible: false,
         }
     }
 
@@ -92,8 +88,5 @@ impl Controller {
                     PaddedWidget::label(format!("Freq: {}MHz", mips)).ui(ui);
                 });
             });
-
-
-
     }
 }

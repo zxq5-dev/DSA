@@ -2,8 +2,8 @@ use std::any::Any;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
-use std::sync::mpsc;
 use std::sync::Arc;
+use std::sync::mpsc;
 use std::thread;
 
 use egui::{ScrollArea, Ui, WidgetText};
@@ -11,12 +11,11 @@ use egui_extras::{Size, StripBuilder};
 use egui_file::FileDialog;
 use egui_tiles::TileId;
 
-use common::formats::binary_dse::DseExecutable;
-use disassembler::{disassemble, Disassembly};
-
-use crate::ui::panels::TilePane;
-use crate::ui::{Action, DataSource};
-use crate::ui::panels::memory::MemoryViewer;
+use crate::state::{Action, DataSource};
+use crate::ui::tiles::TilePane;
+use crate::ui::tiles::memory::MemoryViewer;
+use disassembler::{Disassembly, disassemble};
+use dsa_formats::binary_dse::DseExecutable;
 
 #[derive(PartialEq, Clone, Copy)]
 enum ViewMode {

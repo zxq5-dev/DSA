@@ -2,19 +2,17 @@ pub mod documentation;
 pub mod editor;
 pub mod about;
 pub mod disassembler;
-pub mod display;
-pub mod framebuffer;
 pub mod memory;
 pub mod registers;
-pub mod serial;
+pub mod io_devices;
 
-use std::any::Any;
+use crate::state::Action;
+use crate::state::Action::RequestCloseTab;
+use crate::ui::ui_helpers::painted_tab;
 use eframe::epaint::{Color32, CornerRadius};
-use egui::{Id, Response, Sense, Stroke, TextStyle, Ui, WidgetInfo, WidgetType};
+use egui::{Id, Response, Stroke, Ui};
 use egui_tiles::{Behavior, Container, SimplificationOptions, TabState, Tile, TileId, Tiles, Tree, UiResponse};
-use crate::ui::Action;
-use crate::ui::Action::RequestCloseTab;
-use crate::ui::ui_helpers::{close_button_at, PaddedWidget, painted_tab};
+use std::any::Any;
 
 /// Anything that can live inside a tab in the central tiled area.
 /// `as_any_mut` lets callers reach back into a specific pane's concrete

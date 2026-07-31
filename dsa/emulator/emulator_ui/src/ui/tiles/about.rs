@@ -1,5 +1,5 @@
-use crate::ui::Action;
-use crate::ui::panels::TilePane;
+use crate::state::Action;
+use crate::ui::tiles::TilePane;
 use eframe::epaint::Direction;
 use egui::{Ui, WidgetText};
 use egui_tiles::TileId;

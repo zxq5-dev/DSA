@@ -1,6 +1,6 @@
 [package]
 name = "emulator_ui"
-version = "0.3.0"
+version.workspace = true
 edition.workspace = true
 authors.workspace = true
 
@@ -12,36 +12,21 @@ path = "src/main.rs"
 name = "dsa"
 path = "src/lib.rs"
 
-[dev-dependencies]
-criterion = { version = "0.8.2", features = ["html_reports"] }
-
 [dependencies]
-arc-swap = "1.8.2"
-clap = { version = "4.5.60", features = ["derive"] }
-fxhash = "0.2.1"
-ron = "0.12.0"
-serde = { version = "1.0.228", features = ["derive"] }
-
 common = { path = "../../common" }
+dsa_formats = { path = "../../dsa_formats" }
+assembler = { path = "../../assembler" }
+emulator_core = { version = "0.3.0", path = "../emulator_core" }
+disassembler = { version = "0.3.0", path = "../../disassembler" }
+
+clap = { version = "4.5.60", features = ["derive"] }
+ron = "0.12.0"
 egui = "0.35.0"
 eframe = "0.35.0"
 egui_tiles = "0.16.0"
 egui_code_editor = "0.3.7"
 egui_file = "0.27.0"
-dirs = "6.0.0"
-assembler = { path = "../../assembler" }
 egui_extras = "0.35.0"
-emulator_core = { version = "0.3.0", path = "../emulator_core" }
-disassembler = { version = "0.3.0", path = "../../disassembler" }
+
 egui-file-dialog = "0.14.1"
 egui_commonmark = { version = "0.24.0", features = ["better_syntax_highlighting", "macros"] }
-
-[features]
-default = ["mainstore-prealloc"]
-
-# Memory Bank Features
-mainstore-bulkalloc = [] # Fastest for Writes
-mainstore-prealloc = [] # Fastest for Reads
-mainstore-stackarray = [] # Slightly outperforms ArrayMap but requires a large stack
-mainstore-arraymap = [] # Simple implementation
-mainstore-hashmap = [] # Old implementation, no raw pointers. Uses a hashmap

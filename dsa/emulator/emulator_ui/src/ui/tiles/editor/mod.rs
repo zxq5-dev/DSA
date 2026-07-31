@@ -1,21 +1,18 @@
-use crate::ui::Action;
-use crate::ui::panels::TilePane;
-use common::process::{ProcessAgent, TraceableProcess};
+use crate::state::Action;
+use crate::state::DataSource::Data;
+use crate::ui::tiles::TilePane;
+use crate::ui::tiles::editor::syntax::SyntaxFrom;
+use crate::ui::ui_helpers::PaddedWidget;
+use assembler::prelude::Assembler;
+use common::process::TraceableProcess;
+use dsa_formats::binary_dse::DseExecutable;
 use egui::{Color32, Key, Ui, Widget};
 use egui_code_editor::{CodeEditor, Completer, Syntax};
 use egui_tiles::TileId;
 use std::any::Any;
 use std::fs::File;
-use std::io::Error;
 use std::path::{Path, PathBuf};
-use std::thread;
-use std::time::Duration;
-use assembler::prelude::Assembler;
-use common::formats::binary_dse::DseExecutable;
 use theme::THEME;
-use crate::ui::DataSource::Data;
-use crate::ui::panels::editor::syntax::SyntaxFrom;
-use crate::ui::ui_helpers::PaddedWidget;
 
 mod syntax;
 mod theme;
@@ -66,7 +63,14 @@ impl Editor {
         &mut self.buffer
     }
 
-    pub fn build_cmd(&self, filename: PathBuf, on_complete: impl FnOnce(DseExecutable) -> Action + Send + 'static) -> Action {
+    pub fn get_build_command(filename: PathBuf) -> impl TraceableProcess {
+        match filename.extension().unwrap().to_str().unwrap() {
+            "dsa" => Assembler::new(filename),
+            _ => todo!(),
+        }
+    }
+
+    pub fn create_build_action(&self, filename: PathBuf, on_complete: impl FnOnce(DseExecutable) -> Action + Send + 'static) -> Action {
         Action::SpawnProcess(Box::new(move |pm| {
             let builder = Assembler::new(filename);
             pm.spawn(
@@ -75,7 +79,6 @@ impl Editor {
                 move |result| match result {
                     Ok(bin) => on_complete(bin),
                     Err(e) => Action::ShowError(e.to_string()),
-
                 }
             );
         }))
@@ -101,7 +104,7 @@ impl TilePane for Editor {
                         return;
                     };
 
-                    action = self.build_cmd(
+                    action = self.create_build_action(
                         filename, |res| {
                             Action::LoadBinary(Data(res.to_memory_image()))
                         }
@@ -114,7 +117,7 @@ impl TilePane for Editor {
                         return;
                     };
 
-                    action = self.build_cmd(
+                    action = self.create_build_action(
                         filename.clone(), move |res| {
                             let filename = filename.with_extension("dsb");
                             let mut writer = File::create(&filename).unwrap();
@@ -123,8 +126,6 @@ impl TilePane for Editor {
                         }
                     );
                 }
-
-
 
                 PaddedWidget::label(
                     self.filename

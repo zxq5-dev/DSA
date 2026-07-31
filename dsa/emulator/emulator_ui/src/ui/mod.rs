@@ -1,78 +1,34 @@
+use crate::state::{Action, DataSource};
 use crate::ui::controller::Controller;
-use crate::ui::dialog::error_dialog::ErrorDialog;
-use crate::ui::panels::about::AboutScreen;
-use crate::ui::panels::disassembler::BinaryViewer;
-use crate::ui::panels::display::Display;
-use crate::ui::panels::framebuffer::FrameBuffer;
-use crate::ui::panels::memory::MemoryInspector;
-use crate::ui::panels::registers::Registers;
-use crate::ui::panels::serial::Serial;
-use crate::ui::panels::{CentralTiles, TilePane};
-use common::formats::binary_dse::DseExecutable;
-use common::process::TraceableProcess;
-use dialog::confirm_dialog::ConfirmDialog;
-use dialog::file_dialog::DsaFileDialog;
-use eframe::NativeOptions;
+use crate::ui::dialogs::error_dialog::ErrorDialog;
+use crate::ui::tiles::about::AboutScreen;
+use crate::ui::tiles::disassembler::BinaryViewer;
+use crate::ui::tiles::memory::MemoryInspector;
+use crate::ui::tiles::registers::Registers;
+use crate::ui::tiles::{CentralTiles, TilePane};
+use dialogs::confirm_dialog::ConfirmDialog;
+use dialogs::file_dialog::DsaFileDialog;
+use dsa_formats::binary_dse::DseExecutable;
 use egui::{CentralPanel, Panel, Ui};
 use egui_tiles::TileId;
 use emulator_core::EmulatorController;
-use panels::PanelFactory;
-use panels::documentation::Documentation;
-use panels::editor::Editor;
-use process_manager::{ProcessManager, ProcessSpawner};
-use std::fmt::Debug;
+use emulator_core::devices::display::Display;
+use emulator_core::devices::serial::Serial;
+use tiles::PanelFactory;
+use tiles::documentation::Documentation;
+use tiles::editor::Editor;
+use tiles::io_devices::framebuffer::FrameBufferUi;
+use process_manager::ProcessManager;
 use std::fs::File;
 use std::io::BufReader;
-use std::path::PathBuf;
 use std::time::Duration;
 
-mod dialog;
-mod panels;
+mod dialogs;
+mod tiles;
 mod ui_helpers;
 mod controller;
 pub mod process_manager;
-
-pub fn run_app(mut controller: EmulatorController) -> eframe::Result<()> {
-    // initialise emulator
-    controller.run().unwrap();
-
-    eframe::run_native(
-        "Damn Simple Architecture",
-        NativeOptions::default(),
-        Box::new(|cc| Ok(Box::new(DamnSimpleUI::new(cc, controller)))),
-    )
-}
-
-trait FileFormat: Debug + Clone {
-    fn extension(&self) -> &'static str;
-}
-
-impl FileFormat for DseExecutable {
-    fn extension(&self) -> &'static str {
-        "dse"
-    }
-}
-
-#[derive(Debug, Clone)]
-pub enum DataSource {
-    File(PathBuf),
-    Data(Vec<u8>),
-}
-
-pub enum Action {
-    None,
-    RequestCloseTab(TileId),
-    CloseTab(TileId),
-    Quit,
-    OpenFile(PathBuf),
-    // OpenCachedFile(Box<dyn FileFormat>),
-    LoadBinary(DataSource),
-    SaveFile(PathBuf, TileId),
-    RequestSaveAs(TileId),
-    ShowError(String),
-    SpawnProcess(ProcessSpawner)
-}
-
+pub mod appearance;
 
 pub struct DamnSimpleUI {
     emulator: EmulatorController,
@@ -91,7 +47,7 @@ pub struct DamnSimpleUI {
 
 
 impl eframe::App for DamnSimpleUI {
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         ui.request_repaint_after(Duration::from_millis(16));
 
         if let Some(action) = self.confirm_dialog.show(ui) {
@@ -152,7 +108,7 @@ impl DamnSimpleUI {
         cc: &eframe::CreationContext,
         mut emulator: EmulatorController,
     ) -> Self {
-        configure_appearance(&cc.egui_ctx);
+        appearance::configure_appearance(&cc.egui_ctx);
         let handle = emulator.get_handle().clone();
         Self {
             central_tiles: CentralTiles::new(),
@@ -173,7 +129,7 @@ impl DamnSimpleUI {
                 }),
                 PanelFactory::register("Framebuffer", {
                     let handle = handle.clone();
-                    move || FrameBuffer::new(320, 240, 0x30000, handle.clone())
+                    move || FrameBufferUi::new(320, 240, 0x30000, handle.clone())
                 }),
                 PanelFactory::register("Serial",  {
                     let handle = handle.clone();
@@ -323,47 +279,3 @@ impl DamnSimpleUI {
     }
 }
 
-pub fn configure_appearance(ctx: &egui::Context) {
-    // configure appearance of UI elements
-    let mut visuals = egui::Visuals::dark();
-
-    // --- your existing settings ---
-    visuals.window_fill = egui::Color32::from_rgb(20, 20, 20);
-    visuals.panel_fill = egui::Color32::from_rgb(20, 20, 20);
-    visuals.widgets.inactive.fg_stroke =
-        egui::Stroke::from((1.0, egui::Color32::from_rgb(255, 255, 255)));
-    visuals.widgets.inactive.bg_stroke =
-        egui::Stroke::from((1.0, egui::Color32::from_rgb(60, 60, 60)));
-    visuals.widgets.inactive.corner_radius = egui::CornerRadius::from(4);
-    visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(20, 20, 20);
-    visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(20, 20, 20);
-    visuals.widgets.inactive.expansion = 1.0;
-
-    // tile resize handle
-    visuals.window_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(45, 45, 45));
-    visuals.extreme_bg_color = egui::Color32::from_rgb(20, 20, 20);
-
-    ctx.set_visuals(visuals);
-
-    let mut fonts = egui::FontDefinitions::default();
-    fonts.font_data.insert(
-        "JetBrains Mono Nerd Font".to_string(),
-        std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
-            "../../font/JetBrainsMonoNerdFontMono_Regular.ttf",
-        ))),
-    );
-
-    fonts
-        .families
-        .entry(egui::FontFamily::Proportional)
-        .or_default()
-        .insert(0, "JetBrains Mono Nerd Font".to_string());
-
-    fonts
-        .families
-        .entry(egui::FontFamily::Monospace)
-        .or_default()
-        .insert(0, "JetBrains Mono Nerd Font".to_string());
-
-    ctx.set_fonts(fonts);
-}

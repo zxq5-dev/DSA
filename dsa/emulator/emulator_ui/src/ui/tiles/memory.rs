@@ -1,13 +1,12 @@
-use std::any::Any;
-use std::num::ParseIntError;
+use crate::state::Action;
+use crate::ui::tiles::TilePane;
+use common::prelude::Instruction;
 use egui::{Ui, WidgetText};
 use egui_extras::{Column, TableBuilder};
-use egui_tiles::{Tile, TileId};
-use common::prelude::Instruction;
+use egui_tiles::TileId;
 use emulator_core::EmulatorHandle;
-use emulator_core::memory::ram::MemoryBank;
-use crate::ui::Action;
-use crate::ui::panels::TilePane;
+use std::any::Any;
+use std::num::ParseIntError;
 
 pub struct MemoryInspector {
     emulator: EmulatorHandle,

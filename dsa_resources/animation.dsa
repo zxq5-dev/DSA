@@ -1,3 +1,6 @@
+include print: "./print.dsa"
+
+
 dw DISPLAY: 0x30000
 dw stack: 0x10000
 
@@ -16,17 +19,25 @@ dw COL_IDX: 0
 // rg3 = y direction (1 = down,  0 = up)
 // rg5 = current colour
 
+db startup: "Starting animation..."
+
 _init:
     ldw stack, bpr
     mov bpr, spr
 
 start:
+	lwi startup, rg0
+	push rg0
+	call print::print
+	pop zero
+
     lli 0, rg0
     lli 0, rg1
     lli 1, rg2
     lli 1, rg3
     lli 0, rg8
     stw rg8, COL_IDX
+    
     ldw COL0, rg5
 
 frame_loop:

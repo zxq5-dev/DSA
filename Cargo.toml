@@ -1,8 +1,24 @@
 [workspace]
-members = ["dsa/common", "dsa/assembler", "dsa/emulator/emulator_ui", "dsa/linker", "dsa/compiler", "dsa/emulator/emulator_core", "dsx/dsx_common", "dsx/dsx_server", "dsx/dsx_client", "dsa/disassembler"]
+members = ["dsa/common", "dsa/assembler", "dsa/emulator/emulator_ui", "dsa/linker", "dsa/compiler", "dsa/emulator/emulator_core", "dsx/dsx_common", "dsx/dsx_server", "dsx/dsx_client", "dsa/disassembler", "dsa/dsa_formats"]
 resolver = "3"
 
 [workspace.package]
 edition = "2024"
 version = "0.3.0"
 authors = ["zxq5", "zxq4"]
+
+#[workspace.lints.clippy]
+#all = "warn"
+#pedantic = "warn"
+#cast_possible_truncation = "warn"
+#cast_sign_loss = "warn"
+#cast_possible_wrap = "warn"
+#as_conversions = "warn"
+#unwrap_used = "warn"
+#expect_used = "warn"
+#indexing_slicing = "warn"
+#large_enum_variant = "warn"
+#mem_replace_with_default = "warn"
+#mutex_atomic = "warn"
+#todo = "warn"
+#dbg_macro = "warn"

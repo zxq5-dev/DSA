@@ -1,22 +1,16 @@
 #![allow(dead_code, unused)]
 
+use crate::assembler::resolver2::{SectionId, resolve_address, resolve_dependencies, resolve_symbols, split_sections};
+use common::process::{ProcessAgent, TraceableProcess};
+use dsa_formats::binary_dse::{DseExecutable, SymbolEntry};
 use std::{
     collections::HashSet,
     fmt, fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex,
-        mpsc::{self, Receiver, Sender},
-    },
-    thread,
+    sync::
+    mpsc::{self},
 };
-use std::collections::HashMap;
-use std::io::Cursor;
-use common::formats::binary_dse::{DseExecutable, SymbolEntry};
-use common::prelude::Instruction;
-use common::process::{ProcessAgent, TraceableProcess};
-use crate::assembler::resolver2::{resolve_address, resolve_dependencies, resolve_symbols, split_sections, SectionId};
 
 // Module declarations
 #[macro_use]

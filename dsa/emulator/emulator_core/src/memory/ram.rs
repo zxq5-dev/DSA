@@ -2,32 +2,6 @@ use std::{
     alloc::{Layout, alloc_zeroed, dealloc},
     ops::{Deref, DerefMut},
 };
-
-#[cfg(feature = "mainstore-arraymap")]
-pub mod arraymap;
-#[cfg(feature = "mainstore-arraymap")]
-pub use arraymap::ArrayStore;
-
-#[cfg(feature = "mainstore-hashmap")]
-pub mod hashmap;
-#[cfg(feature = "mainstore-hashmap")]
-pub use hashmap::HashStore;
-
-#[cfg(feature = "mainstore-stackarray")]
-pub mod stackarray;
-#[cfg(feature = "mainstore-stackarray")]
-pub use stackarray::StackArrayStore;
-
-#[cfg(feature = "mainstore-bulkalloc")]
-pub mod bulkalloc;
-#[cfg(feature = "mainstore-bulkalloc")]
-pub use bulkalloc::BulkAllocStore;
-
-// #[cfg(feature = "mainstore-prealloc")]
-// pub mod prealloc;
-// #[cfg(feature = "mainstore-prealloc")]
-// pub use prealloc::PreAllocStore;
-
 use crate::memory::PhysAddr;
 
 #[repr(transparent)]
@@ -91,12 +65,7 @@ impl TryFrom<Vec<u8>> for Page {
     }
 }
 
-#[inline(always)]
-const fn idx(addr: PhysAddr) -> (usize, usize) {
-    ((addr >> 12) as usize, (addr & 0xFFF) as usize)
-}
-
-pub struct MemoryBank {
+pub(crate) struct MemoryBank {
     heap: *mut u8,
 }
 
@@ -106,7 +75,7 @@ impl MemoryBank {
     pub fn new() -> Self {
         Self {
             heap: unsafe {
-                // allocate the full 32 bit address range.
+                // allocate the full 32-bit address range.
                 alloc_zeroed(Layout::from_size_align(u32::MAX as usize, 4096).unwrap())
             },
         }
