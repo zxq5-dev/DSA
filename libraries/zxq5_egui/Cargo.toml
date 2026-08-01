@@ -1,0 +1,7 @@
+[package]
+name = "zxq5_egui"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+
+[dependencies]

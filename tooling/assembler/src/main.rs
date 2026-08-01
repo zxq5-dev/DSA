@@ -1,9 +1,8 @@
 use assembler::prelude::*;
 use clap::{Parser, arg};
-use std::{fs, path::PathBuf};
+use dsa_tasks::TraceableProcess;
 use std::io::Cursor;
-use assembler::assembler::AssembleError;
-use common::process::TraceableProcess;
+use std::{fs, path::PathBuf};
 
 #[derive(Parser, Debug, Clone)]
 #[command(version, about, long_about = None)]

@@ -9,6 +9,8 @@
       <sourceFolder url="file://$MODULE_DIR$/emulator/dsa_gui/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/libraries/common/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/libraries/dsa_formats/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/libraries/dsa_tasks/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/libraries/zxq5_egui/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/tooling/assembler/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/tooling/compiler/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/tooling/disassembler/src" isTestSource="false" />

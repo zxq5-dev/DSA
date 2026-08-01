@@ -1,7 +1,7 @@
 #![allow(dead_code, unused)]
 
+use dsa_tasks::{ProcessAgent, TraceableProcess};
 use crate::assembler::resolver2::{SectionId, resolve_address, resolve_dependencies, resolve_symbols, split_sections};
-use common::process::{ProcessAgent, TraceableProcess};
 use dsa_formats::binary_dse::{DseExecutable, SymbolEntry};
 use std::{
     collections::HashSet,

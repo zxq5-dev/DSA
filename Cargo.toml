@@ -3,7 +3,7 @@ members = [
     "emulator/dsa_emulator", "emulator/dsa_gui", "emulator/dsa_cli",
     "libraries/common", "libraries/dsa_formats",
     "tooling/assembler", "tooling/disassembler", "tooling/linker", "tooling/compiler",
-    "tooling/dsx_build", "tooling/dsx_server", "tooling/dsx_client"]
+    "tooling/dsx_build", "tooling/dsx_server", "tooling/dsx_client", "libraries/dsa_tasks", "libraries/zxq5_egui"]
 
 resolver = "3"
 

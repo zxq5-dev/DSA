@@ -1,7 +1,7 @@
 use crate::state::Action;
-use crate::ui::ui_helpers::text::strip_ansi;
 use crate::ui::ui_helpers::painted_tab;
-use common::process::{ProcessAgent, TraceableProcess};
+use crate::ui::ui_helpers::text::strip_ansi;
+use dsa_tasks::{ProcessAgent, TraceableProcess};
 use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread::JoinHandle;

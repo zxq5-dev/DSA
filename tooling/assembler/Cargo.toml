@@ -16,6 +16,7 @@ path = "src/lib.rs"
 clap = { version = "4.6.0", features = ["derive"] }
 common = { path = "../../libraries/common" }
 dsa_formats = { path = "../../libraries/dsa_formats" }
+dsa_tasks = { path = "../../libraries/dsa_tasks" }
 
 num_cpus = "1.17.0"
 strum = { version = "0.28.0", features = ["derive"] }

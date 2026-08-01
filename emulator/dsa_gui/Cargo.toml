@@ -15,6 +15,9 @@ path = "src/lib.rs"
 [dependencies]
 common = { path = "../../libraries/common" }
 dsa_formats = { path = "../../libraries/dsa_formats" }
+dsa_tasks = { path = "../../libraries/dsa_tasks" }
+
+zxq5_egui = { path = "../../libraries/zxq5_egui" }
 assembler = { path = "../../tooling/assembler" }
 dsa_emulator = { version = "0.3.0", path = "../dsa_emulator" }
 disassembler = { version = "0.3.0", path = "../../tooling/disassembler" }

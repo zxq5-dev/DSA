@@ -1,7 +1,6 @@
 use std::fmt::Debug;
-use std::sync::{mpsc, Arc};
-use crate::process::AgentSink::{Callback, Channel};
-
+use std::sync::{Arc, mpsc};
+use crate::AgentSink::{Callback, Channel};
 
 pub struct ProcessAgent {
     sink: Arc<AgentSink>,
@@ -25,7 +24,7 @@ impl ProcessAgent {
     }
 }
 
-enum AgentSink {
+pub enum AgentSink {
     Channel(mpsc::Sender<String>),
     Callback(Box<dyn Fn(&str) + Send + Sync>)
 }

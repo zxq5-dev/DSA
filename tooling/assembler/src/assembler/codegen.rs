@@ -1,8 +1,8 @@
-use common::prelude::*;
-use common::process::ProcessAgent;
 use crate::assembler::Token;
 use crate::assembler::model::{Node, Opcode};
 use crate::{assembler::AssembleError, expect_token};
+use common::prelude::*;
+use dsa_tasks::ProcessAgent;
 
 pub fn codegen(nodes: Vec<Node>, ctx: &ProcessAgent) -> Result<Vec<Instruction>, AssembleError> {
     let mut instructions = vec![];
