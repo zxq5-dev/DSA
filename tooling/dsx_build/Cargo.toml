@@ -1,0 +1,7 @@
+[package]
+name = "dsx_build"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+
+[dependencies]

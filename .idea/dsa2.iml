@@ -3,18 +3,19 @@
   <component name="NewModuleRootManager">
     <content url="file://$MODULE_DIR$">
       <sourceFolder url="file://$MODULE_DIR$/dsa/assembler_old/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/common/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/compiler/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/linker/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/assembler/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/disassembler/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/emulator_core/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/emulator_ui/benches" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/emulator/emulator_ui/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_client/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_common/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsx/dsx_server/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/dsa/dsa_formats/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/emulator/dsa_cli/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/emulator/dsa_emulator/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/emulator/dsa_gui/benches" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/emulator/dsa_gui/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/libraries/common/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/libraries/dsa_formats/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/tooling/assembler/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/tooling/compiler/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/tooling/disassembler/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/tooling/dsx_build/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/tooling/dsx_client/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/tooling/dsx_server/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/tooling/linker/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/.idea/caches" />
       <excludeFolder url="file://$MODULE_DIR$/doc/.obsidian" />
       <excludeFolder url="file://$MODULE_DIR$/target" />

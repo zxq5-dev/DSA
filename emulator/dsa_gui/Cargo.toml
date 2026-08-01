@@ -1,0 +1,32 @@
+[package]
+name = "dsa_gui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "dsa"
+path = "src/main.rs"
+
+[lib]
+name = "dsa"
+path = "src/lib.rs"
+
+[dependencies]
+common = { path = "../../libraries/common" }
+dsa_formats = { path = "../../libraries/dsa_formats" }
+assembler = { path = "../../tooling/assembler" }
+dsa_emulator = { version = "0.3.0", path = "../dsa_emulator" }
+disassembler = { version = "0.3.0", path = "../../tooling/disassembler" }
+
+clap = { version = "4.5.60", features = ["derive"] }
+ron = "0.12.0"
+egui = "0.35.0"
+eframe = "0.35.0"
+egui_tiles = "0.16.0"
+egui_code_editor = "0.3.7"
+egui_file = "0.27.0"
+egui_extras = "0.35.0"
+
+egui-file-dialog = "0.14.1"
+egui_commonmark = { version = "0.24.0", features = ["better_syntax_highlighting", "macros"] }
