@@ -1,10 +1,10 @@
 use crate::state::Action;
-use crate::ui::ui_helpers::painted_tab;
 use crate::ui::ui_helpers::text::strip_ansi;
 use dsa_tasks::{ProcessAgent, TraceableProcess};
 use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
+use zxq5_egui::tabs::painted_tab;
 
 pub type ProcessSpawner = Box<dyn FnOnce(&mut ProcessManager) + Send>;
 

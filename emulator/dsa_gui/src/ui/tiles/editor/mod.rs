@@ -2,7 +2,6 @@ use crate::state::Action;
 use crate::state::DataSource::Data;
 use crate::ui::tiles::TilePane;
 use crate::ui::tiles::editor::syntax::SyntaxFrom;
-use crate::ui::ui_helpers::PaddedWidget;
 use assembler::prelude::Assembler;
 use dsa_formats::binary_dse::DseExecutable;
 use dsa_tasks::TraceableProcess;
@@ -13,6 +12,7 @@ use std::any::Any;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use theme::THEME;
+use zxq5_egui::buttons::PaddedWidget;
 
 mod syntax;
 mod theme;

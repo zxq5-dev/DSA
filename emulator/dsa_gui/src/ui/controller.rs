@@ -1,8 +1,9 @@
-use eframe::epaint::Color32;
 use common::prelude::Register;
 use dsa_emulator::EmulatorHandle;
 use dsa_emulator::processor::RunningState;
-use crate::ui::ui_helpers::PaddedWidget;
+use eframe::epaint::Color32;
+use zxq5_egui::buttons::PaddedWidget;
+use crate::ui::ui_helpers::StateWrapper;
 
 pub struct Controller {
     emulator: EmulatorHandle,
@@ -23,7 +24,6 @@ impl Controller {
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-
                     use RunningState::*;
                     let status = self.emulator.status();
 
@@ -43,7 +43,7 @@ impl Controller {
                         }
                     }
 
-                    PaddedWidget::indicator(status).ui(ui);
+                    PaddedWidget::indicator(StateWrapper(status)).ui(ui);
 
                     if PaddedWidget::button("⟳ Reset All").color(Color32::ORANGE).ui(ui).clicked() {
                         self.emulator.when_paused(|emu| emu.reset());

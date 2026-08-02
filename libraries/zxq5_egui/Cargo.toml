@@ -5,3 +5,4 @@ version.workspace = true
 authors.workspace = true
 
 [dependencies]
+egui = "0.35.0"

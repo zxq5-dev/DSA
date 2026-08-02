@@ -8,11 +8,11 @@ pub mod io_devices;
 
 use crate::state::Action;
 use crate::state::Action::RequestCloseTab;
-use crate::ui::ui_helpers::painted_tab;
 use eframe::epaint::{Color32, CornerRadius};
 use egui::{Id, Response, Stroke, Ui};
 use egui_tiles::{Behavior, Container, SimplificationOptions, TabState, Tile, TileId, Tiles, Tree, UiResponse};
 use std::any::Any;
+use zxq5_egui::tabs::painted_tab;
 
 /// Anything that can live inside a tab in the central tiled area.
 /// `as_any_mut` lets callers reach back into a specific pane's concrete
