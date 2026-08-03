@@ -1,5 +1,6 @@
 use crate::state::Action;
 use crate::state::DataSource::Data;
+use crate::ui::process_manager::ProcessSpawner;
 use crate::ui::tiles::TilePane;
 use crate::ui::tiles::editor::syntax::SyntaxFrom;
 use assembler::prelude::Assembler;
@@ -30,7 +31,10 @@ impl Default for Editor {
         Self {
             buffer: String::new(),
             filename: None,
-            editor: CodeEditor::default().with_fontsize(12.0).with_theme(THEME).with_numlines(true),
+            editor: CodeEditor::default()
+                .with_fontsize(12.0)
+                .with_theme(THEME)
+                .with_numlines(true),
             syntax: Syntax::default(),
             completer: Completer::default().with_auto_indent().with_user_words(),
         }
@@ -70,106 +74,90 @@ impl Editor {
         }
     }
 
-    pub fn create_build_action(&self, filename: PathBuf, on_complete: impl FnOnce(DseExecutable) -> Action + Send + 'static) -> Action {
-        Action::SpawnProcess(Box::new(move |pm| {
+    pub fn create_build_action(
+        &self,
+        filename: PathBuf,
+        on_complete: impl FnOnce(DseExecutable) -> Action + Send + 'static,
+    ) -> Action {
+        ProcessSpawner::new(move |pm| {
             let builder = Assembler::new(filename);
-            pm.spawn(
-                builder.label(),
-                builder,
-                move |result| match result {
-                    Ok(bin) => on_complete(bin),
-                    Err(e) => Action::ShowError(e.to_string()),
-                }
-            );
-        }))
+            pm.spawn(builder.label(), builder, move |result| match result {
+                Ok(bin) => on_complete(bin),
+                Err(e) => Action::ShowError(e.to_string()),
+            });
+        })
+        .into_action()
     }
 }
 
 impl TilePane for Editor {
     fn title(&self) -> egui::WidgetText {
-        self.filename.clone()
+        self.filename
+            .clone()
             .map(|f| f.file_name().unwrap().to_str().unwrap().into())
             .unwrap_or("New File*".into())
     }
 
     fn ui(&mut self, ui: &mut Ui, tile_id: TileId) -> Option<Action> {
-        let mut action = Action::None;
+        let mut action = None;
 
         egui::Panel::top("panel").show(ui, |ui| {
             ui.horizontal(|ui| {
-
                 if PaddedWidget::button("Build & Load").ui(ui).clicked() {
                     let Some(filename) = self.filename.clone() else {
-                        action = Action::ShowError("Error - no filename set".to_string());
+                        action = Some(Action::ShowError("Error - no filename set".to_string()));
                         return;
                     };
 
-                    action = self.create_build_action(
-                        filename, |res| {
-                            Action::LoadBinary(Data(res.to_memory_image()))
-                        }
-                    );
+                    action = Some(self.create_build_action(filename, |res| {
+                        Action::LoadBinary(Data(res.to_memory_image()))
+                    }));
                 }
 
                 if PaddedWidget::button("Build").ui(ui).clicked() {
                     let Some(filename) = self.filename.clone() else {
-                        action = Action::ShowError("Error - no filename set".to_string());
+                        action = Some(Action::ShowError("Error - no filename set".to_string()));
                         return;
                     };
 
-                    action = self.create_build_action(
-                        filename.clone(), move |res| {
-                            let filename = filename.with_extension("dsb");
-                            let mut writer = File::create(&filename).unwrap();
-                            res.write(&mut writer).unwrap();
-                            Action::OpenFile(filename)
-                        }
-                    );
+                    action = Some(self.create_build_action(filename.clone(), move |res| {
+                        let filename = filename.with_extension("dsb");
+                        let mut writer = File::create(&filename).unwrap();
+                        res.write(&mut writer).unwrap();
+                        Action::OpenFile(filename)
+                    }));
                 }
 
                 PaddedWidget::label(
                     self.filename
                         .as_ref()
                         .map(|f| f.display().to_string())
-                        .unwrap_or_else(|| String::from("New File"))
-                ).color(Color32::DARK_GRAY).ui(ui);
+                        .unwrap_or_else(|| String::from("New File")),
+                )
+                .color(Color32::DARK_GRAY)
+                .ui(ui);
             });
         });
 
-        self.editor.show_with_completer(ui, &mut self.buffer, &self.syntax, &mut self.completer);
+        self.editor
+            .show_with_completer(ui, &mut self.buffer, &self.syntax, &mut self.completer);
 
         if ui.input(|i| i.key_pressed(Key::S) && i.modifiers.ctrl) {
             action = if let Some(filename) = self.filename.clone() {
-                Action::SaveFile(filename, tile_id)
+                Some(Action::SaveFile(filename, tile_id))
             } else {
-                Action::RequestSaveAs(tile_id)
+                Some(Action::RequestSaveAs(tile_id))
             }
         };
 
-        Some(action)
+        action
     }
 
-    fn as_any_mut(&mut self) -> &mut dyn Any { self }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
 
     fn close_requires_confirmation(&mut self, _tile_id: TileId) -> bool {
         true
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

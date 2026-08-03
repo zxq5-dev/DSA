@@ -4,17 +4,11 @@ use crate::{assembler::AssembleError, expect_token};
 use common::prelude::*;
 use dsa_tasks::ProcessAgent;
 
-pub fn codegen(nodes: Vec<Node>, ctx: &ProcessAgent) -> Result<Vec<Instruction>, AssembleError> {
-    let mut instructions = vec![];
-
-    for node in nodes {
-        ctx.log(format!("{}", node));
-        instructions.push(build_instruction(&node)?);
-    }
-
-    ctx.log("Assembly Successful ✅");
-
-    Ok(instructions)
+pub fn codegen(nodes: &[Node], ctx: &ProcessAgent) -> Result<Vec<Instruction>, AssembleError> {
+    nodes
+        .iter()
+        .map(build_instruction)
+        .collect::<Result<Vec<_>, _>>()
 }
 
 fn build_instruction(node: &Node) -> Result<Instruction, AssembleError> {
@@ -41,6 +35,7 @@ fn build_instruction(node: &Node) -> Result<Instruction, AssembleError> {
         Opcode::Jmp | Opcode::Call | Opcode::Jic | Opcode::Jnc => {
             ins_jump_unconditional(opcode, &args)
         }
+
         Opcode::Jez | Opcode::Jnz => ins_jump_conditional(opcode, &args),
         Opcode::Shl | Opcode::Shr => ins_bitshift(opcode, &args),
         Opcode::Add
@@ -72,10 +67,7 @@ fn build_instruction(node: &Node) -> Result<Instruction, AssembleError> {
     }
 }
 
-fn ins_mov(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_mov(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(src_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -92,10 +84,7 @@ fn ins_mov(
     }
 }
 
-fn ins_cmov(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_cmov(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(src_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -116,10 +105,7 @@ fn ins_cmov(
     }
 }
 
-fn ins_ldx_stx(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_ldx_stx(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(src_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -147,10 +133,7 @@ fn ins_ldx_stx(
     }
 }
 
-fn ins_stack(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_stack(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(reg_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -163,10 +146,7 @@ fn ins_stack(
     }
 }
 
-fn ins_load_imm(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_load_imm(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(value_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -184,10 +164,7 @@ fn ins_load_imm(
     }
 }
 
-fn ins_jump_unconditional(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_jump_unconditional(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(addr_imm_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -206,21 +183,16 @@ fn ins_jump_unconditional(
     }
 }
 
-fn ins_jump_conditional(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_jump_conditional(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(condition_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
     let Some(addr_imm_token) = args.get(1) else {
         return Err(AssembleError::MissingArgument(1));
     };
-    let addr_reg_token = if let Some(token) = args.get(2) {
-        token
-    } else {
-        &Token::Register(Register::Zero)
-    };
+    let addr_reg_token = args
+        .get(2)
+        .map_or(&Token::Register(Register::Zero), |token| token);
 
     let condition = expect_token!(condition_token, Register)?;
     let addr_imm = expect_token!(addr_imm_token, Immediate)?;
@@ -233,10 +205,7 @@ fn ins_jump_conditional(
     })
 }
 
-fn ins_comparison(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_comparison(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(left_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -261,10 +230,7 @@ fn ins_comparison(
     })
 }
 
-fn ins_bitshift(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_bitshift(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(src_reg) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -290,10 +256,7 @@ fn ins_bitshift(
     })
 }
 
-fn ins_arithmetic(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_arithmetic(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(left_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -321,10 +284,7 @@ fn ins_arithmetic(
     })
 }
 
-fn ins_imm_arithmetic(
-    opcode: Opcode,
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn ins_imm_arithmetic(opcode: Opcode, args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(reg_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -368,9 +328,7 @@ fn ins_interrupt(args: &[Token]) -> Result<Instruction, AssembleError> {
     Ok(Instruction::int(code))
 }
 
-fn build_data_instruction(
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn build_data_instruction(args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(immediate_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -379,9 +337,7 @@ fn build_data_instruction(
     Ok(Instruction::data(immediate))
 }
 
-fn build_segment_instruction(
-    args: &[Token],
-) -> Result<Instruction, AssembleError> {
+fn build_segment_instruction(args: &[Token]) -> Result<Instruction, AssembleError> {
     let Some(immediate_token) = args.first() else {
         return Err(AssembleError::MissingArgument(0));
     };
@@ -390,6 +346,6 @@ fn build_segment_instruction(
     Ok(Instruction::data(
         // mask the first 6 bits for the opcode
         // this is really deprecated tbh. may remove in future.
-        Opcode::Segment as u32 | (immediate & 0x05FFFFFF),
+        Opcode::Segment as u32 | (immediate & 0x05FF_FFFF),
     ))
 }

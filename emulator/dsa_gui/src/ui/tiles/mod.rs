@@ -1,16 +1,18 @@
-pub mod documentation;
-pub mod editor;
 pub mod about;
 pub mod disassembler;
+pub mod documentation;
+pub mod editor;
+pub mod io_devices;
 pub mod memory;
 pub mod registers;
-pub mod io_devices;
 
 use crate::state::Action;
 use crate::state::Action::RequestCloseTab;
 use eframe::epaint::{Color32, CornerRadius};
 use egui::{Id, Response, Stroke, Ui};
-use egui_tiles::{Behavior, Container, SimplificationOptions, TabState, Tile, TileId, Tiles, Tree, UiResponse};
+use egui_tiles::{
+    Behavior, Container, SimplificationOptions, TabState, Tile, TileId, Tiles, Tree, UiResponse,
+};
 use std::any::Any;
 use zxq5_egui::tabs::painted_tab;
 
@@ -19,7 +21,6 @@ use zxq5_egui::tabs::painted_tab;
 /// type after it's been handed off to the tree (e.g. to write into the
 /// editor's buffer from an `Action` handler).
 pub trait TilePane: Any {
-
     /// the title that's shown on the tab in the UI.
     fn title(&self) -> egui::WidgetText;
 
@@ -75,14 +76,22 @@ impl Behavior<Pane> for TileBehavior {
     }
 
     fn on_tab_close(&mut self, tiles: &mut Tiles<Pane>, tile_id: TileId) -> bool {
+        println!("on_tab_close_1");
+
         let Some(Tile::Pane(pane)) = tiles.get_mut(tile_id) else {
-            return false
+            println!("on_tab_close_ret1");
+            return false;
         };
 
+        println!("on_tab_close_2");
+
         if pane.close_requires_confirmation(tile_id) {
+            println!("on_tab_close_ret2");
             self.pending_action = Some(RequestCloseTab(tile_id));
             return false;
         }
+
+        println!("on_tab_close_3");
 
         tiles.remove(tile_id);
         true
@@ -112,7 +121,6 @@ impl Behavior<Pane> for TileBehavior {
         36.0 // taller tab row = more vertical padding around the label
     }
 
-
     fn simplification_options(&self) -> SimplificationOptions {
         SimplificationOptions {
             // Keep the tab bar around even with only one tab, and don't let
@@ -122,7 +130,13 @@ impl Behavior<Pane> for TileBehavior {
         }
     }
 
-    fn tab_bg_color(&self, visuals: &egui::Visuals, _tiles: &Tiles<Box<dyn TilePane>>, _tile_id: TileId, tab_state: &TabState) -> egui::Color32 {
+    fn tab_bg_color(
+        &self,
+        visuals: &egui::Visuals,
+        _tiles: &Tiles<Box<dyn TilePane>>,
+        _tile_id: TileId,
+        tab_state: &TabState,
+    ) -> egui::Color32 {
         visuals.widgets.inactive.bg_fill
     }
 }
@@ -169,7 +183,8 @@ impl CentralTiles {
 
         match self.tree.root {
             Some(root) => {
-                if let Some(Tile::Container(Container::Tabs(tabs))) = self.tree.tiles.get_mut(root) {
+                if let Some(Tile::Container(Container::Tabs(tabs))) = self.tree.tiles.get_mut(root)
+                {
                     tabs.children.push(tile_id);
                     tabs.active = Some(tile_id);
                 } else {
@@ -205,9 +220,20 @@ impl CentralTiles {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui) -> Option<Action> {
-        self.behavior.pending_action = None;
+        println!("centraltiles_ui_1");
+
+        // self.behavior.pending_action = None;
         self.tree.ui(&mut self.behavior, ui);
-        self.behavior.pending_action.take()
+
+        println!("centraltiles_ui_2");
+
+        let action = self.behavior.pending_action.take();
+
+        println!("centraltiles_ui_3 {action:?}");
+
+        action
+
+        // self.behavior.pending_action.take()
     }
 }
 
@@ -219,6 +245,9 @@ impl PanelFactory {
         T: TilePane + 'static,
         F: Fn() -> T + 'static,
     {
-        Self(name.to_string(), Box::new(move || Box::new(constructor()) as Box<dyn TilePane>))
+        Self(
+            name.to_string(),
+            Box::new(move || Box::new(constructor()) as Box<dyn TilePane>),
+        )
     }
 }

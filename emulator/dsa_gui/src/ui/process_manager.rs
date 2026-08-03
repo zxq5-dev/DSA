@@ -2,11 +2,32 @@ use crate::state::Action;
 use crate::ui::ui_helpers::text::strip_ansi;
 use dsa_tasks::{ProcessAgent, TraceableProcess};
 use std::collections::VecDeque;
+use std::fmt::Debug;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 use zxq5_egui::tabs::painted_tab;
 
-pub type ProcessSpawner = Box<dyn FnOnce(&mut ProcessManager) + Send>;
+pub struct ProcessSpawner(Box<dyn FnOnce(&mut ProcessManager) + Send>);
+
+impl Debug for ProcessSpawner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ProcessSpawner")
+    }
+}
+
+impl ProcessSpawner {
+    pub(crate) fn run(self, process_manager: &mut ProcessManager) {
+        self.0(process_manager);
+    }
+
+    pub fn new(func: impl FnOnce(&mut ProcessManager) + Send + 'static) -> Self {
+        Self(Box::new(func))
+    }
+
+    pub fn into_action(self) -> Action {
+        Action::SpawnProcess(self)
+    }
+}
 
 pub struct ProcessHandle {
     id: usize,
@@ -23,10 +44,10 @@ impl ProcessHandle {
         id: usize,
         name: impl Into<String>,
         process: P,
-        on_complete: impl FnOnce(Result<P::Output, P::Error>) -> Action + Send + 'static
+        on_complete: impl FnOnce(Result<P::Output, P::Error>) -> Action + Send + 'static,
     ) -> Self {
         let (tx, rx) = mpsc::channel::<String>();
-        let agent = ProcessAgent::new( tx );
+        let agent = ProcessAgent::new(tx);
 
         let join_handle = std::thread::spawn(move || {
             let result = TraceableProcess::run(Box::new(process), agent);
@@ -34,7 +55,11 @@ impl ProcessHandle {
         });
 
         Self {
-            rx, id, name: name.into(), join_handle: Some(join_handle), logs: Vec::new()
+            rx,
+            id,
+            name: name.into(),
+            join_handle: Some(join_handle),
+            logs: Vec::new(),
         }
     }
 }
@@ -63,7 +88,12 @@ impl ProcessManager {
         self.terminated_actions.pop_front()
     }
 
-    pub fn spawn<P: TraceableProcess>(&mut self, name: impl Into<String>, process: P, on_complete: impl FnOnce(Result<P::Output, P::Error>) -> Action + Send + 'static) {
+    pub fn spawn<P: TraceableProcess>(
+        &mut self,
+        name: impl Into<String>,
+        process: P,
+        on_complete: impl FnOnce(Result<P::Output, P::Error>) -> Action + Send + 'static,
+    ) {
         let handle = ProcessHandle::spawn(self.new_id(), name, process, on_complete);
         self.handles.push(handle);
     }
@@ -79,7 +109,10 @@ impl ProcessManager {
     /// Checks for finished processes and queues their resulting Actions.
     fn poll_finished(&mut self) {
         for handle in &mut self.handles {
-            let is_finished = handle.join_handle.as_ref().is_some_and(|jh| jh.is_finished());
+            let is_finished = handle
+                .join_handle
+                .as_ref()
+                .is_some_and(|jh| jh.is_finished());
             if is_finished {
                 if let Some(jh) = handle.join_handle.take() {
                     if let Ok(action) = jh.join() {
@@ -102,10 +135,12 @@ impl ProcessManager {
         }
 
         // keep active_tab pointing at something valid
-        if !self.active_tab.map_or(false, |id| self.handles.iter().any(|h| h.id == id)) {
+        if !self
+            .active_tab
+            .map_or(false, |id| self.handles.iter().any(|h| h.id == id))
+        {
             self.active_tab = self.handles.first().map(|h| h.id);
         }
-
 
         let mut to_close = None;
 

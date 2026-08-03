@@ -17,13 +17,12 @@ use egui_tiles::TileId;
 use process_manager::ProcessManager;
 use std::fs::File;
 use std::io::BufReader;
-use std::path::Path;
 use std::time::Duration;
 use tiles::PanelFactory;
 use tiles::documentation::Documentation;
 use tiles::editor::Editor;
 use tiles::io_devices::framebuffer::FrameBufferUi;
-use zxq5_egui::file_tree::{FileTree, FileTreeEvent};
+use zxq5_egui::context_tree::{ContextTree, NewFileTree};
 
 pub mod appearance;
 mod controller;
@@ -45,7 +44,7 @@ pub struct DamnSimpleUI {
 
     show_process_manager: bool,
     process_manager: ProcessManager,
-    file_tree: FileTree,
+    file_tree: ContextTree<Action, NewFileTree>,
 }
 
 impl eframe::App for DamnSimpleUI {
@@ -75,17 +74,13 @@ impl eframe::App for DamnSimpleUI {
         });
 
         Panel::left("left_panel").resizable(true).show(ui, |ui| {
-            let inner_res = self.file_tree.ui(ui, &mut |ui: &mut Ui, path: &Path| {
-                ui.button("Load Binary")
-                    .clicked()
-                    .then_some(Action::LoadBinary(DataSource::File(path.to_path_buf())))
-            });
+            let inner_res = self.file_tree.ui(ui);
 
             if let Some(event) = inner_res.inner {
-                match event {
-                    FileTreeEvent::Clicked(path) => self.perform_action(Action::OpenFile(path)),
-                    FileTreeEvent::ContextAction(action) => self.perform_action(action),
-                }
+                // match event {
+                //     ContextTreeEvent::Clicked(node) => self.perform_action(Action::OpenFile(node)),
+                //     ContextTreeEvent::ContextAction(action, node) => self.perform_action(action),
+                // }
             }
         });
 
@@ -151,15 +146,23 @@ impl DamnSimpleUI {
             emulator,
             show_process_manager: true,
             process_manager: ProcessManager::new(),
-            file_tree: FileTree::build(&std::env::current_dir().unwrap()),
+
+            file_tree: ContextTree::new(
+                NewFileTree::build(&std::env::current_dir().unwrap()),
+                |ui, node| match node {
+                    NewFileTree::Leaf { filename } => ui
+                        .button("Open Binary")
+                        .clicked()
+                        .then_some(Action::LoadBinary(DataSource::File(filename.clone()))),
+                    NewFileTree::Branch { .. } => None,
+                },
+            ),
         }
     }
 
     pub fn perform_action(&mut self, action: Action) {
         match action {
-            Action::None => {}
-
-            Action::SpawnProcess(spawner) => spawner(&mut self.process_manager),
+            Action::SpawnProcess(spawner) => spawner.run(&mut self.process_manager),
             Action::RequestCloseTab(tile_id) => {
                 self.confirm_dialog.open(
                     "Close Tab",

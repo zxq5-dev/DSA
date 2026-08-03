@@ -1,15 +1,16 @@
 #![allow(dead_code, unused)]
 
-use dsa_tasks::{ProcessAgent, TraceableProcess};
-use crate::assembler::resolver2::{SectionId, resolve_address, resolve_dependencies, resolve_symbols, split_sections};
+use crate::assembler::resolver2::{
+    SectionId, resolve_address, resolve_dependencies, resolve_symbols, split_sections,
+};
 use dsa_formats::binary_dse::{DseExecutable, SymbolEntry};
+use dsa_tasks::{ProcessAgent, TraceableProcess};
 use std::{
     collections::HashSet,
     fmt, fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
-    sync::
-    mpsc::{self},
+    sync::mpsc::{self},
 };
 
 // Module declarations
@@ -64,6 +65,16 @@ impl TraceableProcess for Assembler {
     fn run(mut self: Box<Self>, ctx: ProcessAgent) -> Result<Self::Output, Self::Error> {
         assemble(&self.src_path, &ctx)
     }
+
+    fn label(&self) -> String {
+        format!(
+            "Assembling {}",
+            self.src_path
+                .file_name()
+                .expect("a valid path must have a file name")
+                .to_string_lossy()
+        )
+    }
 }
 
 fn assemble(src: &Path, ctx: &ProcessAgent) -> Result<DseExecutable, AssembleError> {
@@ -74,21 +85,14 @@ fn assemble(src: &Path, ctx: &ProcessAgent) -> Result<DseExecutable, AssembleErr
 
     let nodes = program.nodes.clone();
 
-    // for node in &nodes {
-    //     ctx.log(format!("{:?}", node));
-    // }
-
     let (data_nodes, mut text_nodes) = split_sections(nodes);
     let symbol_table = resolve_symbols(&data_nodes, &mut text_nodes)?;
     let text_len = text_nodes.len() as u32;
 
-    ctx.log("Generating assembly output...");
+    ctx.log("Generating Instructions...");
 
-    // println!("Generating assembly output...");
-    let instructions = codegen(text_nodes, ctx)?;
-    let text: Vec<u32> = instructions
-        .iter()
-        .map(|i| i.0).collect();
+    let instructions = codegen(&text_nodes, ctx)?;
+    let text: Vec<u32> = instructions.iter().map(|i| i.0).collect();
 
     let data = build_data_bytes(&data_nodes)?;
 
@@ -117,20 +121,16 @@ fn assemble(src: &Path, ctx: &ProcessAgent) -> Result<DseExecutable, AssembleErr
         .iter()
         .find(|(sym, _)| sym.name == "_init")
         .map(|(_, entry)| resolve_address(*entry, text_len))
-        .ok_or(AssembleError::UndefinedSymbol(Symbol {
-            name: "_init".to_string(),
-            module: Module::Resolved(0),
-        }))?;
+        .ok_or_else(|| {
+            AssembleError::UndefinedSymbol(Symbol {
+                name: "_init".to_string(),
+                module: Module::Resolved(0),
+            })
+        })?;
 
     ctx.log("Compilation Successful");
 
-    Ok(DseExecutable::new(
-        symbols.as_slice(),
-        &string_table,
-        &data,
-        &text,
-        entry_point,
-    ).unwrap())
+    Ok(DseExecutable::new(symbols.as_slice(), &string_table, &data, &text, entry_point).unwrap())
 }
 
 fn build_data_bytes(data_nodes: &[Node]) -> Result<Vec<u8>, AssembleError> {
@@ -144,7 +144,6 @@ fn build_data_bytes(data_nodes: &[Node]) -> Result<Vec<u8>, AssembleError> {
     Ok(bytes)
 }
 
-
 fn prepare_dependency(
     path: &Path,
     modules: &mut HashSet<u64>,
@@ -157,21 +156,26 @@ fn prepare_dependency(
         .expect("Failed to get file name from path");
 
     if let Ok(path) = path.canonicalize() {
-        ctx.log(format!("{:20} {:20} [{}]", "Building", filename, path.display()));
+        ctx.log(format!(
+            "{:30} {:20} [{}]",
+            "Building",
+            filename,
+            path.display()
+        ));
     }
 
     let src =
         fs::read_to_string(path).map_err(|_| AssembleError::InvalidFile(path.to_path_buf()))?;
     let file_hash = quick_hash(path);
 
-    ctx.log(format!("{:20} {:20}", "Tokenising", filename));
+    ctx.log(format!("{:30} {:20}", "Lexing", filename));
     let tokens = lexer::lexer(src, file_hash)?;
     // let tokens = Lexer::new(src, file_hash).run()?;
 
-    ctx.log(format!("{:20} {:20}", "Parsing", filename));
+    ctx.log(format!("{:30} {:20}", "Parsing", filename));
     let parsed = Parser::parse_nodes(tokens)?;
 
-    ctx.log(format!("{:20} {:20}", "Resolving Deps", filename));
+    ctx.log(format!("{:30} {:20}", "Resolving Dependencies", filename));
     // Get the parent directory of the source file to use as the base directory
     let base_dir = path
         .parent()
@@ -181,20 +185,20 @@ fn prepare_dependency(
 
     let deps = Parser::get_dependencies(&nodes, path)?;
 
-    ctx.log(format!("{:20} {:20}", "Expanding Pseudo-ops", filename));
+    ctx.log(format!("{:30} {:20}", "Expanding Macros", filename));
 
     // add a section instruction
     nodes.insert(
         0,
         node!(None, Opcode::Segment, Token::Immediate(file_hash as u32)),
     );
-    
+
     program.add_module(nodes);
 
     for dep in deps {
         ctx.log(format!(
             "{:20} {:20}",
-            "Including",
+            "Including Dependency",
             dep.file_name()
                 .and_then(|f| f.to_str())
                 .expect("Dependency path has no file name or is not valid UTF-8")
@@ -202,7 +206,7 @@ fn prepare_dependency(
 
         let dep_hash = quick_hash(&dep);
         if modules.insert(dep_hash) {
-            prepare_dependency(dep.as_path(), modules, program, &ctx)?;
+            prepare_dependency(dep.as_path(), modules, program, ctx)?;
         }
     }
 

@@ -1,4 +1,4 @@
-use egui::{CollapsingHeader, InnerResponse};
+use egui::{CollapsingHeader, InnerResponse, Widget};
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
@@ -70,15 +70,19 @@ impl FileTree {
     ) {
         match self {
             Self::Leaf { filename } => {
-                let response = ui.button(filename.file_name().unwrap().to_string_lossy());
-                if response.clicked() {
-                    *action = Some(FileTreeEvent::Clicked(PathBuf::from(filename)));
-                }
+                let response = egui::Button::new(filename.file_name().unwrap().to_string_lossy())
+                    .frame(false)
+                    .ui(ui);
+
                 response.context_menu(|ui| {
                     if let Some(a) = ctx(ui, filename) {
                         *action = Some(FileTreeEvent::ContextAction(a));
                     }
                 });
+
+                if response.clicked() {
+                    *action = Some(FileTreeEvent::Clicked(PathBuf::from(filename)));
+                }
             }
             Self::Branch { path, children } => {
                 CollapsingHeader::new(path.file_name().unwrap().to_string_lossy())
